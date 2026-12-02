@@ -56,7 +56,7 @@ const APP_VERSION = '2026.08.08-receitas-detalhe';
 const SYNC_KEYS = new Set([
   'fp_attendance', 'fp_schedule', 'fp_notas_rapidas', 'fp_aulas_repor',
   'fp_falta_motivos', 'fp_lista_espera', 'fp_horario_trabalho',
-  'fp_mvp_fases', 'fp_dash_hist', 'fp_receitas_log',
+  'fp_mvp_fases', 'fp_dash_hist', 'fp_receitas_log', 'fp_extratos',
   'fp_cartao_contato', 'fp_contas_pagar', 'fp_planejamento',
 ]);
 
@@ -67,7 +67,7 @@ const SYNC_KEYS = new Set([
 const SYNC_DEFAULTS = {
   fp_attendance: {}, fp_schedule: {}, fp_notas_rapidas: [], fp_aulas_repor: [],
   fp_falta_motivos: {}, fp_lista_espera: [], fp_horario_trabalho: null,
-  fp_mvp_fases: {}, fp_dash_hist: {}, fp_receitas_log: [],
+  fp_mvp_fases: {}, fp_dash_hist: {}, fp_receitas_log: [], fp_extratos: {},
   fp_cartao_contato: '', fp_contas_pagar: [], fp_planejamento: [],
 };
 
@@ -84,6 +84,7 @@ function applyKeyToMemory(key, value) {
   if (key === 'fp_contas_pagar')   contasPagar        = value || [];
   if (key === 'fp_planejamento')   planejamentoItems  = value || [];
   if (key === 'fp_receitas_log')   receitasLog        = value || [];
+  if (key === 'fp_extratos')       extratosMes        = value || {};
 }
 
 const _syncTimers = {};
@@ -1149,6 +1150,27 @@ html,body{height:100%;height:100dvh;overflow:hidden;font-family:'DM Sans',sans-s
 .week-cell .wc-icon{font-size:14px;line-height:1}
 .week-cell .wc-status{font-size:9px;font-weight:700;letter-spacing:.4px}
 
+/* AGENDA POR HORA */
+.av-toggle{display:flex;gap:6px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:4px;margin-bottom:13px}
+.av-toggle button{flex:1;border:none;background:transparent;color:var(--text3);font-weight:700;font-size:12.5px;padding:9px 6px;border-radius:9px;cursor:pointer;font-family:'DM Sans',sans-serif}
+.av-toggle button.on{background:var(--accent-dim);color:var(--accent)}
+.hr-chips{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;margin-bottom:12px}
+.hr-chip{flex-shrink:0;border:1px solid var(--border);background:var(--card);color:var(--text2);border-radius:20px;padding:8px 14px;font-weight:700;font-size:12.5px;cursor:pointer;font-family:'DM Sans',sans-serif}
+.hr-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.hr-row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
+.hr-time{font-family:'Syne',sans-serif;font-weight:800;font-size:15px;color:var(--accent);min-width:46px}
+.hr-badge{font-size:10.5px;font-weight:700;padding:4px 10px;border-radius:20px;white-space:nowrap}
+.hr-ok{background:rgba(var(--accent-rgb),.15);color:var(--accent)}
+.hr-warn{background:rgba(255,170,59,.18);color:var(--orange)}
+.hr-bad{background:rgba(255,77,106,.15);color:var(--red)}
+.wpp-btn{background:rgba(37,211,102,.14);border:1px solid rgba(37,211,102,.35);color:#25d366;border-radius:9px;font-size:15px;padding:5px 8px;cursor:pointer}
+.mes-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.mes-table th{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--text3);text-align:right;padding:8px 6px;border-bottom:1px solid var(--border)}
+.mes-table th:first-child,.mes-table td:first-child{text-align:left}
+.mes-table td{text-align:right;padding:11px 6px;border-bottom:1px solid var(--border)}
+.mes-table tr.mes-row{cursor:pointer}
+.mes-table tr.mes-cur td:first-child{color:var(--accent)}
+
 /* STUDENT TAGS */
 .s-tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.4px;margin:2px 2px 0 0}
 .tag-vip{background:rgba(255,170,59,.18);color:var(--orange);border:1px solid rgba(255,170,59,.45)}
@@ -1304,7 +1326,7 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
       <div id="notif-banner-home" style="display:none" class="notif-banner" onclick="requestNotifPermission()">
         <div style="font-size:22px">🔔</div>
         <div style="flex:1">
-          <div style="font-size:13px;font-weight:700;color:var(--blue)">Ativar lembretes de mensalidade</div>
+          <div style="font-size:13px;font-weight:700;color:var(--blue)">Ativar lembretes (mensalidades e aulas)</div>
           <div style="font-size:11px;color:var(--text2);margin-top:2px">Receba alertas automáticos quando uma mensalidade vencer</div>
         </div>
         <div style="color:var(--blue);font-size:18px">›</div>
@@ -1603,14 +1625,19 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
       <!-- Resumo rápido -->
       <div id="agenda-stats-row" class="stats-row" style="margin-bottom:16px"></div>
 
+      <div id="agenda-view-toggle"></div>
+
       <!-- Tabela semanal -->
-      <div class="card" style="padding:0;overflow:hidden;margin-bottom:13px">
+      <div class="card" id="agenda-week-card" style="padding:0;overflow:hidden;margin-bottom:13px">
         <div style="padding:13px 14px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
           <div class="card-title" style="margin-bottom:0">📅 Semana Atual</div>
           <div id="agenda-week-label" style="font-size:11px;color:var(--text3)"></div>
         </div>
         <div id="agenda-week-table" style="overflow-x:auto;-webkit-overflow-scrolling:touch"></div>
       </div>
+
+      <!-- Visão por hora -->
+      <div id="agenda-hour-card" style="display:none;margin-bottom:13px"></div>
 
       <!-- Lista de atendimentos do dia selecionado -->
       <div id="agenda-day-panel" style="display:none">
@@ -1916,6 +1943,13 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
         </div>
         <div id="dash-bar-chart" class="bar-chart"></div>
         <div id="dash-bar-labels" class="bar-labels"></div>
+        <div style="font-size:11px;color:var(--text3);text-align:center;margin-top:10px">Toque numa barra ou num mês da tabela para ver o extrato</div>
+      </div>
+
+      <!-- Mês a mês -->
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-title">🗓️ Mês a Mês</div>
+        <div id="dash-mes-a-mes"></div>
       </div>
 
       <!-- Eficiência -->
@@ -2633,14 +2667,20 @@ function renderPayAlertHome() {
     </div>`;
 }
 
+function fmtRS(v) { return 'R$ ' + Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
+function recebidoMesAtual() {
+  return students.filter(s => s.valor && !payInfo(s)?.atrasado).reduce((a,s) => a + parseFloat(s.valor||0), 0);
+}
 function renderStats() {
-  const t = students.length;
-  const w = students.filter(s => Object.values(s.exercises||{}).some(e => e.length > 0)).length;
-  const late = students.filter(s => s.payDay && payInfo(s)?.atrasado).length;
+  const hojeDow = new Date().getDay();
+  const aulasHoje = students.filter(s => scheduleData[s.id]?.scheduledDays?.includes(hojeDow)).length;
+  const aCobrar = students.filter(s => s.payDay && payInfo(s) && payInfo(s).diffDias <= 0).length;
+  const recebido = recebidoMesAtual();
   document.getElementById('stats-row').innerHTML = `
-    <div class="stat-card"><div class="stat-val" style="color:var(--accent)">${t}</div><div class="stat-lbl">Alunos</div></div>
-    <div class="stat-card"><div class="stat-val" style="color:var(--blue)">${w}</div><div class="stat-lbl">Com treino</div></div>
-    <div class="stat-card"><div class="stat-val" style="color:var(--red)">${late}</div><div class="stat-lbl">Inadimplentes</div></div>`;
+    <div class="stat-card" style="cursor:pointer" onclick="showNav('agenda')"><div class="stat-val" style="color:var(--accent)">${aulasHoje}</div><div class="stat-lbl">Aulas hoje</div></div>
+    <div class="stat-card" style="cursor:pointer" onclick="showNav('mensalidade')"><div class="stat-val" style="color:var(--red)">${aCobrar}</div><div class="stat-lbl">A cobrar</div></div>
+    <div class="stat-card" style="cursor:pointer" onclick="showNav('dashboard')"><div class="stat-val" style="color:var(--green,var(--accent));font-size:19px">${fmtRS(recebido)}</div><div class="stat-lbl">Recebido no mês</div></div>`;
+  try { salvarExtratoAtual(); } catch(e) {}
 }
 
 // ══════════════════════════════════════════
@@ -2731,6 +2771,7 @@ function renderStudentList() {
       </div>
       <div class="s-right">
         <span class="badge ${hasEx ? 'badge-green' : 'badge-orange'}">${hasEx ? 'Ativo' : 'Pendente'}</span>
+        <button class="wpp-btn" title="Enviar mensagem pronta" onclick="event.stopPropagation();abrirWppMenu('${s.id}')">💬</button>
         <button class="icon-btn danger" onclick="deleteStudent(event,'${s.id}')">🗑</button>
       </div>
     </div>`;
@@ -3544,6 +3585,7 @@ function renderAgenda() {
       </div>`;
     }).join('');
   }
+  renderAgendaHora();
 }
 
 let lastToggleClick = {};
@@ -3791,6 +3833,258 @@ function buildFrequenciaResumoHtml(studentId) {
     </div>`;
 
   return resumoHtml + gridHtml;
+}
+
+
+// ══════════════════════════════════════════
+// AGENDA — visão por hora
+// ══════════════════════════════════════════
+let agendaView = 'semana';
+try { agendaView = localStorage.getItem('fp_agenda_view') || 'semana'; } catch(e) {}
+let agendaHoraDk = null;
+function setAgendaView(v) {
+  agendaView = v;
+  try { localStorage.setItem('fp_agenda_view', v); } catch(e) {}
+  renderAgendaHora();
+}
+function setAgendaHoraDk(dk) { agendaHoraDk = dk; renderAgendaHora(); }
+function badgePagamentoAgenda(s) {
+  const pi = payInfo(s);
+  if (!pi) return '';
+  if (pi.atrasado) return '<span class="hr-badge hr-bad">Não pago</span>';
+  if (pi.diffDias <= 3) return '<span class="hr-badge hr-warn">Vence em breve</span>';
+  return '<span class="hr-badge hr-ok">Pago</span>';
+}
+function renderAgendaHora() {
+  const wk = document.getElementById('agenda-week-card');
+  const hc = document.getElementById('agenda-hour-card');
+  const tg = document.getElementById('agenda-view-toggle');
+  if (!wk || !hc || !tg) return;
+  tg.innerHTML = `<div class="av-toggle">
+    <button class="${agendaView==='semana'?'on':''}" onclick="setAgendaView('semana')">📅 Semana</button>
+    <button class="${agendaView==='hora'?'on':''}" onclick="setAgendaView('hora')">🕐 Por hora</button></div>`;
+  wk.style.display = agendaView === 'semana' ? '' : 'none';
+  hc.style.display = agendaView === 'hora' ? '' : 'none';
+  if (agendaView !== 'hora') return;
+
+  const now = new Date();
+  const todayKey = dateKey(now);
+  const week = getWeekDates(now);
+  if (!agendaHoraDk || !week.some(d => dateKey(d) === agendaHoraDk)) agendaHoraDk = todayKey;
+  const doDia = d => students.filter(s => scheduleData[s.id]?.scheduledDays?.includes(d.getDay()));
+  const chips = week.map(d => {
+    const dk = dateKey(d);
+    return `<button class="hr-chip ${dk===agendaHoraDk?'on':''}" onclick="setAgendaHoraDk('${dk}')">${DAY_NAMES_SHORT[d.getDay()]} ${doDia(d).length}</button>`;
+  }).join('');
+  const sel = week.find(d => dateKey(d) === agendaHoraDk);
+  const lista = doDia(sel).sort((a,b) => (getTimeForDay(scheduleData[a.id], sel.getDay())||'99:99').localeCompare(getTimeForDay(scheduleData[b.id], sel.getDay())||'99:99'));
+  const titulo = `${DAY_NAMES_FULL[sel.getDay()]}${agendaHoraDk===todayKey?' (hoje)':''} · ${sel.getDate()}/${sel.getMonth()+1}`;
+  const rows = lista.length ? lista.map(s => {
+    const t = getTimeForDay(scheduleData[s.id], sel.getDay());
+    const st = attendanceData[s.id]?.[agendaHoraDk];
+    const badge = st === 'present' ? '<span class="hr-badge hr-ok">✅ Presente</span>'
+                : st === 'absent' ? '<span class="hr-badge hr-bad">❌ Falta</span>'
+                : badgePagamentoAgenda(s);
+    const av = s.photo ? `<img src="${s.photo}" style="width:100%;height:100%;object-fit:cover"/>` : avatarInitials(s.name);
+    const plano = s.pacoteTotal ? `Pacote · ${s.pacoteTotal} aulas` : 'Mensal';
+    return `<div class="hr-row" onclick="toggleAttendance('${s.id}','${agendaHoraDk}')">
+      <div class="hr-time">${t || '--:--'}</div>
+      <div style="width:36px;height:36px;border-radius:50%;overflow:hidden;flex-shrink:0;background:${s.photo?'var(--card2)':avatarColor(s.name)[0]};color:#fff;font-family:'Syne',sans-serif;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px">${av}</div>
+      <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.name.split(' ').slice(0,2).join(' ')}</div><div style="font-size:11.5px;color:var(--text3)">${plano}</div></div>
+      ${badge}
+    </div>`;
+  }).join('') : `<div style="text-align:center;padding:30px 0;color:var(--text3);font-size:13px">Nenhum atendimento neste dia.</div>`;
+  hc.innerHTML = `<div class="hr-chips">${chips}</div>
+    <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:12px;color:var(--text2);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px">${titulo}</div>
+    ${rows}
+    <div style="font-size:11px;color:var(--text3);text-align:center">Toque num aluno para marcar presença</div>`;
+}
+
+// ══════════════════════════════════════════
+// WHATSAPP — mensagens prontas
+// ══════════════════════════════════════════
+function proximaAulaInfo(s) {
+  const sc = scheduleData[s.id];
+  if (!sc?.scheduledDays?.length) return null;
+  const hoje = new Date();
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(hoje); d.setDate(hoje.getDate() + i);
+    if (sc.scheduledDays.includes(d.getDay())) return { i, dow: d.getDay(), time: getTimeForDay(sc, d.getDay()), date: d };
+  }
+  return null;
+}
+function quandoAula(info) {
+  if (info.i === 0) return 'hoje';
+  if (info.i === 1) return 'amanhã';
+  const nome = DAY_NAMES_FULL[info.dow].toLowerCase();
+  return (info.dow === 0 || info.dow === 6 ? 'no ' : 'na ') + nome;
+}
+function montarMsgWpp(s, tipo) {
+  const nome = s.name.split(' ')[0];
+  if (tipo === 'aula') {
+    const info = proximaAulaInfo(s);
+    const quando = info ? ` ${quandoAula(info)}${info.time ? ' às *' + info.time + '*' : ''}` : '';
+    return `Oi, ${nome}! 👋\n\nConfirma sua aula${quando}? 💪\n\nQualquer imprevisto, só me avisar!`;
+  }
+  if (tipo === 'pagamento') {
+    const pi = payInfo(s);
+    const valor = s.valor ? ` (R$ ${parseFloat(s.valor).toFixed(2).replace('.',',')})` : '';
+    if (pi?.atrasado) return `Oi, ${nome}! 👋\n\nPassando para lembrar que a mensalidade${valor} venceu em ${pi.dataVenc.toLocaleDateString('pt-BR')}. Consegue me enviar o comprovante quando puder? 🙏`;
+    if (pi && pi.diffDias === 0) return `Oi, ${nome}! 👋\n\nSua mensalidade${valor} vence *hoje*. Qualquer dúvida, me avise! 🙏`;
+    if (pi) return `Oi, ${nome}! 👋\n\nSua mensalidade${valor} vence em *${pi.dataVenc.toLocaleDateString('pt-BR')}* (${pi.diffDias} dia${pi.diffDias!==1?'s':''}). Qualquer dúvida, me avise! 🙏`;
+    return `Oi, ${nome}! 👋\n\nPassando para lembrar da sua mensalidade${valor}. Qualquer dúvida, me avise! 🙏`;
+  }
+  const pend = aulasARepor.filter(a => a.studentId === s.id && !a.reposta);
+  if (pend.length) {
+    const datas = pend.map(a => { const [y,m,d] = a.dataOriginal.split('-'); return `${d}/${m}`; }).join(', ');
+    return `Oi, ${nome}! 👋\n\nVamos combinar a reposição da aula do dia ${datas}? Me diga quais dias e horários ficam bons para você. 💪`;
+  }
+  return `Oi, ${nome}! 👋\n\nVamos combinar a reposição da sua aula? Me diga quais dias e horários ficam bons para você. 💪`;
+}
+function abrirWppMenu(id) {
+  const s = students.find(x => x.id === id);
+  if (!s) return;
+  document.querySelectorAll('#wpp-menu-overlay').forEach(e => e.remove());
+  const opt = (tipo, ico, tit, sub) => `<button onclick="enviarWpp('${id}','${tipo}')" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:13px;padding:13px 14px;margin-bottom:9px;cursor:pointer;color:var(--text);font-family:'DM Sans',sans-serif"><span style="font-size:22px">${ico}</span><span><div style="font-weight:700;font-size:13.5px">${tit}</div><div style="font-size:11.5px;color:var(--text3);margin-top:2px">${sub}</div></span></button>`;
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="wpp-menu-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:300;display:flex;align-items:flex-end;backdrop-filter:blur(4px)" onclick="if(event.target===this)fecharWppMenu()">
+      <div style="background:var(--surface);border:1px solid var(--border2);border-radius:22px 22px 0 0;padding:22px 16px calc(env(safe-area-inset-bottom,0px) + 22px);width:100%;animation:slideUp .28s ease">
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px;margin-bottom:4px">💬 Mensagem para ${s.name.split(' ')[0]}</div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:14px">Escolha a mensagem. O WhatsApp abre com o texto pronto.</div>
+        ${opt('aula','🏋️','Confirmação de aula','Pergunta se o aluno confirma a próxima aula')}
+        ${opt('pagamento','💰','Mensalidade','Avisa que o pagamento está próximo (ou atrasado)')}
+        ${opt('reposicao','🔁','Reposição de aula','Combina dia e horário da aula a repor')}
+        <button class="btn btn-ghost btn-full" onclick="fecharWppMenu()">Cancelar</button>
+      </div>
+    </div>`);
+}
+function fecharWppMenu() { document.querySelectorAll('#wpp-menu-overlay').forEach(e => e.remove()); }
+function enviarWpp(id, tipo) {
+  const s = students.find(x => x.id === id);
+  if (!s) return;
+  fecharWppMenu();
+  window.open(`https://wa.me/?text=${encodeURIComponent(montarMsgWpp(s, tipo))}`, '_blank');
+  toast('💬 WhatsApp aberto!');
+}
+
+// ══════════════════════════════════════════
+// LEMBRETE — 1h antes da aula
+// ══════════════════════════════════════════
+function mostrarNotificacaoLocal(titulo, corpo, tag) {
+  const opts = { body: corpo, tag };
+  const fallback = () => { try { new Notification(titulo, opts); } catch(e) {} };
+  if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistration) {
+    navigator.serviceWorker.getRegistration().then(r => { if (r && r.showNotification) r.showNotification(titulo, opts); else fallback(); }).catch(fallback);
+  } else fallback();
+}
+function checarLembretesAula() {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const now = new Date();
+  const dow = now.getDay();
+  const hojeKey = dateKey(now);
+  let reg = {};
+  try { reg = JSON.parse(localStorage.getItem('fp_lembretes_aula') || '{}'); } catch(e) {}
+  if (reg.dia !== hojeKey) reg = { dia: hojeKey, keys: [] };
+  const porHora = {};
+  students.forEach(s => {
+    const sc = scheduleData[s.id];
+    if (!sc?.scheduledDays?.includes(dow)) return;
+    if (attendanceData[s.id]?.[hojeKey]) return;
+    const t = getTimeForDay(sc, dow);
+    if (!t) return;
+    const [h, m] = t.split(':').map(Number);
+    const diff = (h * 60 + m) - (now.getHours() * 60 + now.getMinutes());
+    if (diff <= 0 || diff > 60) return;
+    const k = s.id + '|' + t;
+    if (reg.keys.includes(k)) return;
+    (porHora[t] = porHora[t] || []).push({ nome: s.name.split(' ')[0], k, diff });
+  });
+  let mudou = false;
+  Object.entries(porHora).forEach(([t, arr]) => {
+    mostrarNotificacaoLocal(`⏰ Aula às ${t}`, `${arr.map(a => a.nome).join(', ')} — começa em ${arr[0].diff} min`, 'aula-' + hojeKey + '-' + t);
+    arr.forEach(a => reg.keys.push(a.k));
+    mudou = true;
+  });
+  if (mudou || reg.keys.length === 0) { try { localStorage.setItem('fp_lembretes_aula', JSON.stringify(reg)); } catch(e) {} }
+}
+function iniciarLembretesAula() {
+  if (window._lembreteAulaTimer) return;
+  checarLembretesAula();
+  window._lembreteAulaTimer = setInterval(checarLembretesAula, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checarLembretesAula(); });
+}
+
+// ══════════════════════════════════════════
+// FINANÇAS — extrato mês a mês
+// ══════════════════════════════════════════
+let extratosMes = JSON.parse(localStorage.getItem('fp_extratos') || '{}');
+function saveExtratos() {
+  localStorage.setItem('fp_extratos', JSON.stringify(extratosMes));
+  clearTimeout(_syncTimers.fp_extratos); flushSyncKey('fp_extratos');
+}
+function gastosDoMes(key) {
+  const [ano, mes] = key.split('-').map(Number);
+  const fimMes = new Date(ano, mes, 0, 23, 59, 59);
+  const out = [];
+  contasPagar.forEach(c => {
+    const v = parseFloat(c.valor || 0);
+    if (!v) return;
+    if (c.recorrente) {
+      const criada = c.ts ? new Date(c.ts) : new Date();
+      if (criada <= fimMes) out.push({ item: c.item, valor: v, tipo: 'recorrente' });
+    } else if (c.dataVencimento && c.dataVencimento.startsWith(key)) {
+      out.push({ item: c.item, valor: v, tipo: 'avulsa' });
+    }
+  });
+  return out;
+}
+function mesFin(key) {
+  const curKey = chaveMesAno(new Date());
+  const hist = getDashData();
+  const snap = extratosMes[key];
+  const receitas = receitasLog.filter(r => r.mes === key).sort((a,b) => new Date(b.data) - new Date(a.data));
+  const logTotal = receitas.reduce((a,r) => a + parseFloat(r.valor||0), 0);
+  const totalMensal = students.filter(s => s.valor).reduce((a,s) => a + parseFloat(s.valor||0), 0);
+  let recebido, origem;
+  if (key === curKey) { recebido = recebidoMesAtual(); origem = 'atual'; }
+  else if (key > curKey) { recebido = hist[key] ?? totalMensal; origem = 'previsto'; }
+  else if (hist[key] != null) { recebido = hist[key]; origem = 'manual'; }
+  else if (logTotal > 0) { recebido = logTotal; origem = 'registrado'; }
+  else if (snap) { recebido = snap.recebido; origem = 'extrato'; }
+  else { recebido = totalMensal * 0.85; origem = 'estimado'; }
+  const fechado = key < curKey && !!snap;
+  const gastos = fechado && snap.gastos ? snap.gastos : gastosDoMes(key);
+  const custos = gastos.reduce((a,g) => a + g.valor, 0);
+  return { key, recebido, custos, saldo: recebido - custos, gastos, receitas, origem, fechado };
+}
+// Guarda o extrato do mês atual; quando o mês vira, esse registro fica congelado.
+function salvarExtratoAtual() {
+  const key = chaveMesAno(new Date());
+  const f = mesFin(key);
+  const novo = { recebido: f.recebido, custos: f.custos, gastos: f.gastos };
+  const ant = extratosMes[key];
+  if (ant && ant.recebido === novo.recebido && ant.custos === novo.custos && JSON.stringify(ant.gastos) === JSON.stringify(novo.gastos)) return;
+  extratosMes[key] = { ...novo, atualizadoEm: new Date().toISOString() };
+  saveExtratos();
+}
+function renderMesAMes(year) {
+  const el = document.getElementById('dash-mes-a-mes');
+  if (!el) return;
+  const now = new Date();
+  const ate = year === now.getFullYear() ? now.getMonth() : (year < now.getFullYear() ? 11 : 11);
+  let tr = 0, tc = 0, rows = '';
+  for (let mi = 0; mi <= ate; mi++) {
+    const key = `${year}-${String(mi+1).padStart(2,'0')}`;
+    const f = mesFin(key);
+    tr += f.recebido; tc += f.custos;
+    const cur = year === now.getFullYear() && mi === now.getMonth();
+    rows += `<tr class="mes-row ${cur?'mes-cur':''}" onclick="abrirDetalheMes('${key}','${MONTHS_SHORT[mi]}')">
+      <td style="font-weight:700">${MONTHS_SHORT[mi]}</td><td>${fmtRS(f.recebido)}</td><td style="color:var(--text3)">${fmtRS(f.custos)}</td>
+      <td style="font-weight:700;color:${f.saldo>=0?'var(--accent)':'var(--red)'}">${fmtRS(f.saldo)}</td></tr>`;
+  }
+  const ts = tr - tc;
+  el.innerHTML = `<table class="mes-table"><thead><tr><th>Mês</th><th>Recebido</th><th>Custos</th><th>Lucro</th></tr></thead><tbody>${rows}
+    <tr><td style="font-weight:800">Total ${year}</td><td style="font-weight:800">${fmtRS(tr)}</td><td style="font-weight:800">${fmtRS(tc)}</td><td style="font-weight:800;color:${ts>=0?'var(--accent)':'var(--red)'}">${fmtRS(ts)}</td></tr></tbody></table>`;
 }
 
 function schedTimesLabel(sc) {
@@ -5780,6 +6074,7 @@ async function requestNotifPermission() {
     schedulePaymentNotifications();
     scheduleBirthdayNotifications();
     scheduleContasPagarNotifications();
+    iniciarLembretesAula();
   } else {
     toast('❌ Permissão negada. Ative nas configurações do navegador.');
   }
@@ -6360,7 +6655,7 @@ function renderDashboard() {
     }
     // Past months: use saved data or estimate
     if (year < thisYear || (year === thisYear && mi < thisMonth)) {
-      return { label: m, valor: saved ?? totalMensal * 0.85, isPast: true, isCurrent: false };
+      return { label: m, valor: mesFin(key).recebido, isPast: true, isCurrent: false };
     }
     // Future months: projection
     return { label: m, valor: saved ?? totalMensal, isPast: false, isCurrent: false, isFuture: true };
@@ -6406,6 +6701,9 @@ function renderDashboard() {
       `<div style="flex:1;text-align:center;font-size:9px;color:${i===thisMonth&&year===thisYear?'var(--accent)':'var(--text3)'};font-weight:${i===thisMonth&&year===thisYear?'700':'400'}">${d.label}</div>`
     ).join('');
   }
+
+  renderMesAMes(year);
+  try { salvarExtratoAtual(); } catch(e) {}
 
   // Gráfico de eficiência (recebimento · frequência · retenção)
   const effEl = document.getElementById('dash-eficiencia');
@@ -6500,13 +6798,15 @@ function fmtMoeda(v) { return `R$ ${v.toFixed(2).replace('.', ',').replace(/\B(?
 
 function abrirDetalheMes(key, label) {
   document.querySelectorAll('#detalhe-mes-overlay').forEach(el => el.remove());
-  const [anoStr, mesStr] = key.split('-');
+  const [anoStr] = key.split('-');
   const labelCompleto = `${label} de ${anoStr}`;
-  const itens = receitasLog.filter(r => r.mes === key).sort((a,b) => new Date(b.data) - new Date(a.data));
-  const total = itens.reduce((a,r) => a + parseFloat(r.valor||0), 0);
+  const f = mesFin(key);
+  const itens = f.receitas;
+  const origemTxt = { atual:'Mês em andamento — valores ao vivo', previsto:'Previsão (mês futuro)', manual:'Valor editado manualmente', registrado:'Soma dos pagamentos registrados', extrato:'Extrato salvo do mês', estimado:'Estimativa automática (sem pagamentos registrados)' }[f.origem];
+  const card = (t, v, c) => `<div style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:11px 8px;text-align:center"><div style="font-size:9.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px">${t}</div><div style="font-family:'Syne',sans-serif;font-weight:800;font-size:15px;color:${c};margin-top:3px">${fmtRS(v)}</div></div>`;
 
-  const listaHtml = itens.length === 0
-    ? `<div style="font-size:12.5px;color:var(--text3);text-align:center;padding:22px 0">Nenhum pagamento individual registrado neste mês ainda.<br/>O valor da barra é uma estimativa (ou foi editado manualmente).</div>`
+  const recHtml = itens.length === 0
+    ? `<div style="font-size:12.5px;color:var(--text3);text-align:center;padding:14px 0">Nenhum pagamento individual registrado neste mês.</div>`
     : itens.map(r => `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)">
         <div style="min-width:0;flex:1">
@@ -6518,17 +6818,22 @@ function abrirDetalheMes(key, label) {
           <button onclick="excluirReceita('${r.id}','${key}','${label}')" style="background:none;border:none;color:var(--text3);font-size:15px;cursor:pointer;padding:2px">🗑️</button>
         </div>
       </div>`).join('');
+  const gastoHtml = f.gastos.length === 0
+    ? `<div style="font-size:12.5px;color:var(--text3);text-align:center;padding:14px 0">Nenhum gasto neste mês.</div>`
+    : f.gastos.map(g => `<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px"><span>${g.item}${g.tipo==='recorrente'?' <span style="font-size:10px;color:var(--text3)">🔁</span>':''}</span><b style="color:var(--red)">${fmtMoeda(g.valor)}</b></div>`).join('');
+  const sub = t => `<div style="font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin:16px 0 4px">${t}</div>`;
 
-  const modalHtml = `
+  document.body.insertAdjacentHTML('beforeend', `
     <div id="detalhe-mes-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:300;display:flex;align-items:flex-end;backdrop-filter:blur(4px)" onclick="closeDetalheMes(event)">
-      <div style="background:var(--surface);border:1px solid var(--border2);border-radius:22px 22px 0 0;padding:22px 16px calc(env(safe-area-inset-bottom,0px) + 22px);width:100%;max-height:80vh;overflow-y:auto;animation:slideUp .28s ease">
-        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px;margin-bottom:2px">💰 Receitas — ${labelCompleto}</div>
-        <div style="font-size:12.5px;color:var(--text2);margin-bottom:14px">${itens.length} pagamento${itens.length!==1?'s':''} registrado${itens.length!==1?'s':''} · Total: <b style="color:var(--accent)">${fmtMoeda(total)}</b></div>
-        <div>${listaHtml}</div>
-        <button class="btn btn-outline btn-full btn-sm" style="margin-top:16px" onclick="closeDetalheMes(); editarMesHistorico('${key}','${label}')">✏️ Editar valor manual do mês (estimativa)</button>
+      <div style="background:var(--surface);border:1px solid var(--border2);border-radius:22px 22px 0 0;padding:22px 16px calc(env(safe-area-inset-bottom,0px) + 22px);width:100%;max-height:85vh;overflow-y:auto;animation:slideUp .28s ease">
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px;margin-bottom:2px">🧾 Extrato — ${labelCompleto}</div>
+        <div style="font-size:11.5px;color:var(--text3);margin-bottom:14px">${origemTxt}${f.fechado?' · 🔒 gastos salvos':''}</div>
+        <div style="display:flex;gap:8px">${card('Recebido', f.recebido, 'var(--accent)')}${card('Gastos', f.custos, 'var(--red)')}${card('Saldo', f.saldo, f.saldo>=0?'var(--accent)':'var(--red)')}</div>
+        ${sub('Pagamentos recebidos ('+itens.length+')')}${recHtml}
+        ${sub('Gastos do mês')}${gastoHtml}
+        <button class="btn btn-outline btn-full btn-sm" style="margin-top:16px" onclick="closeDetalheMes(); editarMesHistorico('${key}','${label}')">✏️ Editar valor recebido do mês</button>
       </div>
-    </div>`;
-  document.body.insertAdjacentHTML('beforeend', modalHtml);
+    </div>`);
 }
 
 function closeDetalheMes(e) {
@@ -6860,6 +7165,7 @@ async function bootApp() {
     scheduleBirthdayNotifications();
     scheduleContasPagarNotifications();
   }
+  iniciarLembretesAula();
   checkOnboarding();
 }
 

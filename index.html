@@ -3445,8 +3445,8 @@ function renderAgenda() {
     const studentsWithSchedule = students
       .filter(s => scheduleData[s.id]?.scheduledDays?.length)
       .sort((a, b) => {
-        const ta = scheduleData[a.id]?.time || '99:99';
-        const tb = scheduleData[b.id]?.time || '99:99';
+        const ta = getTimeForDay(scheduleData[a.id], new Date().getDay()) || '99:99';
+        const tb = getTimeForDay(scheduleData[b.id], new Date().getDay()) || '99:99';
         return ta.localeCompare(tb);
       });
     const studentsNoSchedule = students.filter(s => !scheduleData[s.id]?.scheduledDays?.length);
@@ -3468,7 +3468,7 @@ function renderAgenda() {
           <div style="width:24px;height:24px;border-radius:7px;overflow:hidden;flex-shrink:0;background:${s.photo?'var(--card2)':avatarColor(s.name)[0]};color:#fff;font-family:'Syne',sans-serif;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:11px">${s.photo?`<img src="${s.photo}" style="width:100%;height:100%;object-fit:cover"/>`:avatarInitials(s.name)}</div>
           <div>
             <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70px;font-size:11px;font-weight:700;color:var(--text)">${name}</div>
-            ${sc.time?`<div style="font-size:9px;color:var(--accent)">${sc.time}</div>`:''}
+            ${schedTimesLabel(sc)?`<div style="font-size:9px;color:var(--accent)">${schedTimesLabel(sc)}</div>`:''}
             ${sc.objetivo?`<div style="font-size:8px;color:var(--text3);max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${sc.objetivo}">🎯 ${sc.objetivo}</div>`:''}
           </div>
         </div>
@@ -3492,7 +3492,7 @@ function renderAgenda() {
           icon = '❌'; statusText = 'Falta';
         } else {
           cellClass += ' scheduled';
-          icon = '🏋️'; statusText = sc.time || 'Agendado';
+          icon = '🏋️'; statusText = getTimeForDay(sc, wd.getDay()) || 'Agendado';
         }
         if (isToday && hasClass) cellClass += ' today-cell';
         const clickable = hasClass ? `onclick="toggleAttendance('${s.id}','${dk}')"` : '';
@@ -3704,8 +3704,10 @@ function openScheduleModal(studentId) {
         <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px">
           ${dayNames.map((d,i) => `<button id="sd-${i}" onclick="toggleSchedDay(${i})" style="padding:8px 12px;border-radius:9px;font-weight:700;font-size:12px;cursor:pointer;border:1px solid ${(sc.scheduledDays||[]).includes(i)?'var(--accent)':'var(--border)'};background:${(sc.scheduledDays||[]).includes(i)?'var(--accent-dim)':'var(--card)'};color:${(sc.scheduledDays||[]).includes(i)?'var(--accent)':'var(--text3)'};transition:all .15s;font-family:'DM Sans',sans-serif">${d}</button>`).join('')}
         </div>
-        <div class="form-label">Horário</div>
-        <input class="form-input" id="sched-time" type="time" value="${sc.time||''}" style="margin-bottom:16px"/>
+        <div class="form-label">Horário padrão</div>
+        <input class="form-input" id="sched-time" type="time" value="${sc.time||''}" style="margin-bottom:12px"/>
+        <div class="form-label">Horário por dia <span style="font-weight:400;color:var(--text3)">(vazio = usa o padrão)</span></div>
+        <div id="sched-times-by-day" style="margin-bottom:16px"></div>
         <div class="form-label">Objetivo do dia</div>
         <input class="form-input" id="sched-objetivo" type="text" value="${sc.objetivo||''}" placeholder="Ex: Foco: Fortalecimento Quadríceps" style="margin-bottom:16px"/>
         <div class="form-label" style="display:flex;align-items:center;justify-content:space-between">
@@ -3720,7 +3722,9 @@ function openScheduleModal(studentId) {
     </div>`;
 
   window._schedDays = [...(sc.scheduledDays || [])];
+  window._schedTimes = {...(sc.timesByDay || {})};
   document.body.insertAdjacentHTML('beforeend', modalHtml);
+  renderSchedTimesByDay();
 }
 
 // Monta o resumo simplificado de frequência do mês atual (presença/ausência)
@@ -3789,6 +3793,28 @@ function buildFrequenciaResumoHtml(studentId) {
   return resumoHtml + gridHtml;
 }
 
+function schedTimesLabel(sc) {
+  if (!sc) return '';
+  const days = sc.scheduledDays || [];
+  const set = [...new Set(days.map(d => getTimeForDay(sc, d)).filter(Boolean))].sort();
+  return set.join(' · ');
+}
+function getTimeForDay(sc, dow) {
+  if (!sc) return '';
+  return (sc.timesByDay && sc.timesByDay[dow]) || sc.time || '';
+}
+function renderSchedTimesByDay() {
+  const box = document.getElementById('sched-times-by-day');
+  if (!box) return;
+  const names = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  const cur = window._schedTimes || {};
+  box.innerHTML = [...window._schedDays].sort((a,b)=>a-b).map(i =>
+    `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <span style="width:42px;font-weight:700;font-size:12px;color:var(--accent)">${names[i]}</span>
+      <input class="form-input" id="sd-time-${i}" type="time" value="${cur[i]||''}" oninput="window._schedTimes[${i}]=this.value" style="flex:1;margin:0"/>
+    </div>`).join('') || '<div style="font-size:11px;color:var(--text3)">Selecione os dias acima.</div>';
+}
+
 function toggleSchedDay(i) {
   const idx = window._schedDays.indexOf(i);
   if (idx >= 0) window._schedDays.splice(idx, 1); else window._schedDays.push(i);
@@ -3797,12 +3823,27 @@ function toggleSchedDay(i) {
   btn.style.borderColor = active ? 'var(--accent)' : 'var(--border)';
   btn.style.background = active ? 'var(--accent-dim)' : 'var(--card)';
   btn.style.color = active ? 'var(--accent)' : 'var(--text3)';
+  renderSchedTimesByDay();
 }
 
 function saveSchedModal(studentId) {
   const time = document.getElementById('sched-time').value;
   const objetivo = document.getElementById('sched-objetivo').value.trim();
-  scheduleData[studentId] = { scheduledDays: window._schedDays.sort((a,b)=>a-b), time, objetivo };
+  const days = window._schedDays.sort((a,b)=>a-b);
+  const timesByDay = {};
+  days.forEach(d => { const v = (window._schedTimes||{})[d]; if (v && v !== time) timesByDay[d] = v; });
+  const novo = { scheduledDays: days, time, timesByDay, objetivo };
+  const nomesDia = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  for (const d of days) {
+    const t = getTimeForDay(novo, d);
+    if (!t) continue;
+    const outro = students.find(o => o.id !== studentId && scheduleData[o.id]?.scheduledDays?.includes(d) && getTimeForDay(scheduleData[o.id], d) === t);
+    if (outro) {
+      toast(`⚠️ ${nomesDia[d]} às ${t} já está ocupado por ${outro.name.split(' ')[0]}. Escolha outro horário.`, 4000);
+      return;
+    }
+  }
+  scheduleData[studentId] = novo;
   saveSchedule();
   closeSchedModal();
   toast('✅ Agenda salva!');
@@ -4413,7 +4454,7 @@ function renderHojeObjetivos() {
   const today = new Date().getDay();
   const hoje = students
     .filter(s => scheduleData[s.id]?.scheduledDays?.includes(today))
-    .sort((a,b) => (scheduleData[a.id]?.time||'99:99').localeCompare(scheduleData[b.id]?.time||'99:99'));
+    .sort((a,b) => (getTimeForDay(scheduleData[a.id], today)||'99:99').localeCompare(getTimeForDay(scheduleData[b.id], today)||'99:99'));
   if (!hoje.length) {
     el.innerHTML = `<div style="font-size:12px;color:var(--text3);padding:8px 0">Nenhum aluno agendado para hoje.</div>`;
     return;
@@ -4423,7 +4464,7 @@ function renderHojeObjetivos() {
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)">
       <div style="flex:1">
         <span style="font-weight:700;font-size:13px">${s.name.split(' ')[0]}</span>
-        ${sc.time?`<span style="font-size:11px;color:var(--accent);margin-left:6px">${sc.time}</span>`:''}
+        ${getTimeForDay(sc,today)?`<span style="font-size:11px;color:var(--accent);margin-left:6px">${getTimeForDay(sc,today)}</span>`:''}
         ${sc.objetivo?`<div style="font-size:11px;color:var(--text2);margin-top:2px">🎯 ${sc.objetivo}</div>`:'<div style="font-size:11px;color:var(--text3);margin-top:2px">Sem objetivo definido</div>'}
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0">
@@ -4438,7 +4479,8 @@ function confirmarPresencaWpp(studentId) {
   if (!s) return;
   const sc = scheduleData[studentId] || {};
   const nome = s.name.split(' ')[0];
-  const hora = sc.time ? ` às *${sc.time}*` : '';
+  const hojeT = getTimeForDay(sc, new Date().getDay());
+  const hora = hojeT ? ` às *${hojeT}*` : '';
   const msg = `Oi, ${nome}! 👋\n\nConfirma sua aula hoje${hora}? 💪\n\nQualquer imprevisto, só me avisar!`;
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
   toast('💬 WhatsApp aberto!');
@@ -4472,7 +4514,7 @@ function gerarResumoDia() {
   const amanhaDia = amanha.getDay();
   const agendadosAmanha = students
     .filter(s => scheduleData[s.id]?.scheduledDays?.includes(amanhaDia))
-    .sort((a,b) => (scheduleData[a.id]?.time||'99:99').localeCompare(scheduleData[b.id]?.time||'99:99'));
+    .sort((a,b) => (getTimeForDay(scheduleData[a.id], amanhaDia)||'99:99').localeCompare(getTimeForDay(scheduleData[b.id], amanhaDia)||'99:99'));
 
   const dataStr = new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'});
   let msg = `📋 *Resumo do dia* — ${dataStr}\n\n`;
@@ -4488,7 +4530,7 @@ function gerarResumoDia() {
   if (agendadosAmanha.length) {
     msg += agendadosAmanha.map(s => {
       const sc = scheduleData[s.id];
-      return `   • ${s.name.split(' ')[0]}${sc.time?` às ${sc.time}`:''}`;
+      return `   • ${s.name.split(' ')[0]}${getTimeForDay(sc,amanhaDia)?` às ${getTimeForDay(sc,amanhaDia)}`:''}`;
     }).join('\n');
   } else {
     msg += '   Nenhuma aula agendada.';
@@ -4749,8 +4791,8 @@ function renderVagasSemana() {
     const diaSemana = d.getDay();
     const ocupados = new Set(
       students
-        .filter(s => scheduleData[s.id]?.scheduledDays?.includes(diaSemana) && scheduleData[s.id]?.time)
-        .map(s => scheduleData[s.id].time)
+        .filter(s => scheduleData[s.id]?.scheduledDays?.includes(diaSemana) && getTimeForDay(scheduleData[s.id], diaSemana))
+        .map(s => getTimeForDay(scheduleData[s.id], diaSemana))
     );
     const livres = slotsPadrao.filter(t => !ocupados.has(t));
     const label = i0Label(d);
@@ -6039,8 +6081,9 @@ function exportGoogleCalendar() {
 
   // Create next occurrence
   const now = new Date();
-  const dtStart = formatGCalDate(now, sc.time);
-  const dtEnd = formatGCalDate(new Date(now.getTime() + 60*60*1000), sc.time);
+  const gTime = getTimeForDay(sc, now.getDay()) || sc.time || (sc.timesByDay && sc.timesByDay[sc.scheduledDays[0]]) || '';
+  const dtStart = formatGCalDate(now, gTime);
+  const dtEnd = formatGCalDate(new Date(now.getTime() + 60*60*1000), gTime);
   const rrule = `RRULE:FREQ=WEEKLY;BYDAY=${byDay}`;
   const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Treino — '+s.name)}&dates=${dtStart}/${dtEnd}&details=${encodeURIComponent(`Personal: Treino de ${s.name}\nObjetivo: ${s.goal||'—'}\nCiclo: ${cycleLetters(parseInt(s.cycle||3)).join('/')}`)}&recur=${encodeURIComponent(rrule)}`;
   window.open(url, '_blank');

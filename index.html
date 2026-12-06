@@ -1150,6 +1150,9 @@ html,body{height:100%;height:100dvh;overflow:hidden;font-family:'DM Sans',sans-s
 .week-cell .wc-icon{font-size:14px;line-height:1}
 .week-cell .wc-status{font-size:9px;font-weight:700;letter-spacing:.4px}
 
+/* FAB HOJE */
+#fab-hoje{position:fixed;right:14px;bottom:calc(var(--safe-bottom,0px) + 82px);z-index:90;display:none;align-items:center;gap:6px;background:var(--accent);color:#fff;border:none;border-radius:24px;padding:11px 16px;font-weight:800;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer;font-family:'DM Sans',sans-serif}
+
 /* AGENDA POR HORA */
 .av-toggle{display:flex;gap:6px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:4px;margin-bottom:13px}
 .av-toggle button{flex:1;border:none;background:transparent;color:var(--text3);font-weight:700;font-size:12.5px;padding:9px 6px;border-radius:9px;cursor:pointer;font-family:'DM Sans',sans-serif}
@@ -1334,6 +1337,9 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
       <div id="birthday-alert-home" style="display:none"></div>
       <div id="contas-alert-home" style="display:none"></div>
       <div id="pay-alert-home" style="display:none"></div>
+      <div id="pacote-alert-home" style="display:none"></div>
+      <div id="backup-alert-home" style="display:none"></div>
+      <div id="resumo-dia-home" style="display:none"></div>
       <div class="stats-row" id="stats-row"></div>
       <div class="search-wrap">
         <span class="sicon">🔍</span>
@@ -1831,6 +1837,7 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
           <button class="btn btn-ghost" style="flex:1;font-size:12px" onclick="document.getElementById('backup-file-input').click()">⬆️ Restaurar backup</button>
         </div>
         <input type="file" id="backup-file-input" accept=".json" style="display:none" onchange="importarBackup(event)"/>
+        <div id="backup-info" style="font-size:11.5px;color:var(--text3);margin-top:10px"></div>
         <div style="font-size:11px;color:var(--text3);margin-top:10px;line-height:1.5">💡 Restaurar substitui os dados atuais pelos do arquivo — use com cuidado.</div>
       </div>
     </div>
@@ -2091,6 +2098,7 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
 
   </div><!-- fim #main -->
 
+  <button id="fab-hoje" onclick="irParaHoje()">🕐 Hoje</button>
   <nav id="bottomnav">
     <div class="nav-item active" id="nav-home"        onclick="showNav('home')">       <div class="nav-icon">🏠</div><div>Início</div>     <div class="nav-dot"></div></div>
     <div class="nav-item"        id="nav-agenda"       onclick="showNav('agenda')">     <div class="nav-icon">📅</div><div>Agenda</div>     <div class="nav-dot"></div></div>
@@ -2515,6 +2523,8 @@ function showScreen(name) {
   if (name === 'supabase') sbStatusCard();
   if (name === 'home') checkNotifBanner();
   if (name === 'dashboard') renderDashboard();
+  if (name === 'fases') atualizarBackupInfo();
+  atualizarFabHoje();
 }
 // ══════════════════════════════════════════
 // ANALYTICS BÁSICO — registra eventos de uso de forma discreta.
@@ -2554,7 +2564,7 @@ function goBack() {
 // ══════════════════════════════════════════
 // HOME
 // ══════════════════════════════════════════
-function renderHome() { renderGreeting(); renderBirthdayAlertHome(); renderContasAlertHome(); renderPayAlertHome(); renderStats(); renderStudentList(); }
+function renderHome() { renderGreeting(); renderBirthdayAlertHome(); renderContasAlertHome(); renderPayAlertHome(); renderPacoteAlertHome(); renderBackupAlertHome(); renderResumoDiaHome(); renderStats(); renderStudentList(); }
 
 // ══════════════════════════════════════════
 // 🎂 Lembrete de aniversário (tela inicial)
@@ -3690,6 +3700,7 @@ function confirmarFalta(studentId, dk) {
   toast(`❌ Falta registrada${repor?' · marcada pra repor':''}`);
   renderAgenda();
   renderAulasARepor();
+  if (repor) abrirSugestaoReposicao(studentId, dk);
 }
 function marcarAulaReposta(id) {
   const a = aulasARepor.find(x => x.id === id);
@@ -3723,6 +3734,7 @@ function renderAulasARepor() {
         <div style="font-size:11px;color:var(--text2);margin-top:2px">Faltou em ${dataStr} · ${a.motivo}</div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0">
+        <button onclick="abrirSugestaoReposicao('${a.studentId}','${a.dataOriginal}')" style="font-size:10px;padding:5px 9px;border-radius:6px;border:1px solid var(--border);background:var(--card2);color:var(--blue);cursor:pointer">📅 Horários</button>
         <button onclick="marcarAulaReposta('${a.id}')" style="font-size:10px;padding:5px 9px;border-radius:6px;border:1px solid var(--border);background:var(--card2);color:var(--accent);cursor:pointer">✅ Reposta</button>
         <button onclick="excluirAulaARepor('${a.id}')" style="font-size:10px;padding:5px 9px;border-radius:6px;border:1px solid var(--border);background:var(--card2);color:var(--text3);cursor:pointer">✕</button>
       </div>
@@ -3846,6 +3858,7 @@ function setAgendaView(v) {
   agendaView = v;
   try { localStorage.setItem('fp_agenda_view', v); } catch(e) {}
   renderAgendaHora();
+  atualizarFabHoje();
 }
 function setAgendaHoraDk(dk) { agendaHoraDk = dk; renderAgendaHora(); }
 function badgePagamentoAgenda(s) {
@@ -3934,6 +3947,11 @@ function montarMsgWpp(s, tipo) {
     if (pi) return `Oi, ${nome}! 👋\n\nSua mensalidade${valor} vence em *${pi.dataVenc.toLocaleDateString('pt-BR')}* (${pi.diffDias} dia${pi.diffDias!==1?'s':''}). Qualquer dúvida, me avise! 🙏`;
     return `Oi, ${nome}! 👋\n\nPassando para lembrar da sua mensalidade${valor}. Qualquer dúvida, me avise! 🙏`;
   }
+  if (tipo === 'pacote') {
+    const rest = parseInt(s.pacoteTotal) - sessoesUsadasNoPacote(s);
+    const txt = rest <= 0 ? 'seu pacote de aulas chegou ao fim' : `seu pacote está acabando (restam ${rest} aula${rest!==1?'s':''})`;
+    return `Oi, ${nome}! 👋\n\nPassando para avisar que ${txt}. Vamos renovar para não perder o ritmo? 💪`;
+  }
   const pend = aulasARepor.filter(a => a.studentId === s.id && !a.reposta);
   if (pend.length) {
     const datas = pend.map(a => { const [y,m,d] = a.dataOriginal.split('-'); return `${d}/${m}`; }).join(', ');
@@ -3954,6 +3972,7 @@ function abrirWppMenu(id) {
         ${opt('aula','🏋️','Confirmação de aula','Pergunta se o aluno confirma a próxima aula')}
         ${opt('pagamento','💰','Mensalidade','Avisa que o pagamento está próximo (ou atrasado)')}
         ${opt('reposicao','🔁','Reposição de aula','Combina dia e horário da aula a repor')}
+        ${s.pacoteTotal && s.pacoteInicio ? opt('pacote','📦','Renovação de pacote','Avisa que o pacote está acabando') : ''}
         <button class="btn btn-ghost btn-full" onclick="fecharWppMenu()">Cancelar</button>
       </div>
     </div>`);
@@ -4000,6 +4019,10 @@ function checarLembretesAula() {
     (porHora[t] = porHora[t] || []).push({ nome: s.name.split(' ')[0], k, diff });
   });
   let mudou = false;
+  if (now.getHours() >= 20 && !reg.resumo && students.some(s => scheduleData[s.id]?.scheduledDays?.includes(dow))) {
+    mostrarNotificacaoLocal('📋 Resumo do dia', 'Hora de fechar o dia: abra o app e envie o resumo.', 'resumo-' + hojeKey);
+    reg.resumo = true; mudou = true;
+  }
   Object.entries(porHora).forEach(([t, arr]) => {
     mostrarNotificacaoLocal(`⏰ Aula às ${t}`, `${arr.map(a => a.nome).join(', ')} — começa em ${arr[0].diff} min`, 'aula-' + hojeKey + '-' + t);
     arr.forEach(a => reg.keys.push(a.k));
@@ -4012,6 +4035,162 @@ function iniciarLembretesAula() {
   checarLembretesAula();
   window._lembreteAulaTimer = setInterval(checarLembretesAula, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checarLembretesAula(); });
+}
+
+
+// ══════════════════════════════════════════
+// REPOSIÇÃO — sugestão de horários livres
+// ══════════════════════════════════════════
+function slotsLivresDia(d, cfg) {
+  const dow = d.getDay();
+  if (!cfg.dias.includes(dow)) return [];
+  const ocupados = new Set(students.map(s => scheduleData[s.id]?.scheduledDays?.includes(dow) ? getTimeForDay(scheduleData[s.id], dow) : '').filter(Boolean));
+  let slots = gerarSlotsDia(cfg.inicio, cfg.fim, cfg.duracao).filter(t => !ocupados.has(t));
+  const agora = new Date();
+  if (dateKey(d) === dateKey(agora)) {
+    const min = agora.getHours() * 60 + agora.getMinutes();
+    slots = slots.filter(t => { const [h, m] = t.split(':').map(Number); return h * 60 + m > min; });
+  }
+  return slots;
+}
+function abrirSugestaoReposicao(studentId, dk) {
+  const s = students.find(x => x.id === studentId);
+  if (!s) return;
+  document.querySelectorAll('#repor-sug-overlay').forEach(e => e.remove());
+  const cfg = getHorarioTrabalho();
+  const [y, m, d] = dk.split('-');
+  let dias = '';
+  let achou = 0;
+  for (let i = 0; i < 8 && achou < 5; i++) {
+    const dt = new Date(); dt.setDate(dt.getDate() + i);
+    const livres = slotsLivresDia(dt, cfg);
+    if (!livres.length) continue;
+    achou++;
+    const k = dateKey(dt);
+    dias += `<div style="margin-bottom:12px"><div style="font-weight:700;font-size:12px;margin-bottom:6px">${i0Label(dt)}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${livres.slice(0, 10).map(t => `<button onclick="enviarReposicaoWpp('${studentId}','${dk}','${k}','${t}')" style="font-size:12px;padding:7px 11px;border-radius:8px;background:var(--accent-dim);color:var(--accent);border:1px solid var(--accent);cursor:pointer;font-weight:700">${t}</button>`).join('')}</div></div>`;
+  }
+  if (!achou) dias = `<div style="font-size:12.5px;color:var(--text3);padding:10px 0">Sem horários livres nos próximos dias. Confira seus dias e horário de trabalho em Agenda → Vagas da semana.</div>`;
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="repor-sug-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:310;display:flex;align-items:flex-end;backdrop-filter:blur(4px)" onclick="if(event.target===this)this.remove()">
+      <div style="background:var(--surface);border:1px solid var(--border2);border-radius:22px 22px 0 0;padding:22px 16px calc(env(safe-area-inset-bottom,0px) + 22px);width:100%;max-height:80vh;overflow-y:auto;animation:slideUp .28s ease">
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px;margin-bottom:4px">🔁 Repor aula de ${s.name.split(' ')[0]}</div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:14px">Aula do dia ${d}/${m}. Toque num horário livre para enviar a proposta por WhatsApp.</div>
+        ${dias}
+        <button class="btn btn-ghost btn-full" onclick="document.getElementById('repor-sug-overlay').remove()">Fechar</button>
+      </div>
+    </div>`);
+}
+function enviarReposicaoWpp(studentId, dk, novoDk, hora) {
+  const s = students.find(x => x.id === studentId);
+  if (!s) return;
+  const [y, m, d] = dk.split('-');
+  const alvo = new Date(novoDk + 'T00:00:00');
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  const diff = Math.round((alvo - hoje) / 86400000);
+  const quando = quandoAula({ i: diff, dow: alvo.getDay() });
+  const dataTxt = alvo.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  const msg = `Oi, ${s.name.split(' ')[0]}! 👋\n\nPodemos repor a aula do dia ${d}/${m} ${quando} (${dataTxt}) às *${hora}*? 💪\n\nMe confirma, por favor!`;
+  document.getElementById('repor-sug-overlay')?.remove();
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  toast('💬 WhatsApp aberto!');
+}
+
+// ══════════════════════════════════════════
+// BACKUP
+// ══════════════════════════════════════════
+function diasSemBackup() {
+  let u = null;
+  try { u = localStorage.getItem('fp_ultimo_backup'); } catch(e) {}
+  return u ? Math.floor((Date.now() - new Date(u).getTime()) / 86400000) : null;
+}
+function atualizarBackupInfo() {
+  const el = document.getElementById('backup-info');
+  if (!el) return;
+  let u = null;
+  try { u = localStorage.getItem('fp_ultimo_backup'); } catch(e) {}
+  el.textContent = u ? `Último backup: ${new Date(u).toLocaleDateString('pt-BR')} às ${new Date(u).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}` : 'Você ainda não fez nenhum backup neste aparelho.';
+}
+function renderBackupAlertHome() {
+  const el = document.getElementById('backup-alert-home');
+  if (!el) return;
+  const d = diasSemBackup();
+  if (!students.length || (d !== null && d < 7)) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'block';
+  el.innerHTML = `<div style="background:rgba(77,159,255,.1);border:1px solid rgba(77,159,255,.35);border-radius:13px;padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;gap:11px">
+    <div style="font-size:22px">💾</div>
+    <div style="flex:1"><div style="font-size:13px;font-weight:700;color:var(--blue)">${d === null ? 'Faça seu primeiro backup' : 'Faz ' + d + ' dias sem backup'}</div><div style="font-size:11px;color:var(--text2);margin-top:2px">Salve uma cópia dos seus dados</div></div>
+    <button onclick="exportarBackup()" style="font-size:11px;padding:7px 11px;border-radius:8px;border:1px solid var(--border);background:var(--card2);color:var(--blue);cursor:pointer;font-weight:700">⬇️ Baixar</button></div>`;
+}
+
+// ══════════════════════════════════════════
+// PACOTE ACABANDO (tela inicial)
+// ══════════════════════════════════════════
+function renderPacoteAlertHome() {
+  const el = document.getElementById('pacote-alert-home');
+  if (!el) return;
+  const lista = students.filter(s => s.pacoteTotal && s.pacoteInicio)
+    .map(s => ({ s, rest: parseInt(s.pacoteTotal) - sessoesUsadasNoPacote(s) }))
+    .filter(x => x.rest <= 2).sort((a, b) => a.rest - b.rest);
+  if (!lista.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'block';
+  el.innerHTML = `<div style="background:rgba(255,170,59,.1);border:1px solid rgba(255,170,59,.4);border-radius:13px;padding:12px 14px;margin-bottom:14px">
+    <div style="font-size:13px;font-weight:700;color:var(--orange);margin-bottom:6px">📦 ${lista.length} pacote${lista.length!==1?'s':''} acabando</div>
+    ${lista.map(({ s, rest }) => `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(255,170,59,.2)">
+      <div style="flex:1;min-width:0"><span style="font-weight:700;font-size:13px">${s.name.split(' ')[0]}</span>
+      <span style="font-size:11px;color:var(--text2);margin-left:6px">${rest <= 0 ? 'encerrado' : 'restam ' + rest}</span></div>
+      <button class="wpp-btn" onclick="enviarWpp('${s.id}','pacote')" title="Avisar por WhatsApp">💬</button>
+      <button onclick="renovarPacote('${s.id}').then(()=>renderPacoteAlertHome())" style="font-size:10.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--card2);color:var(--text2);cursor:pointer">🔄 Renovar</button>
+    </div>`).join('')}
+  </div>`;
+}
+
+// ══════════════════════════════════════════
+// RESUMO DO DIA (a partir das 20h) e do MÊS
+// ══════════════════════════════════════════
+function renderResumoDiaHome() {
+  const el = document.getElementById('resumo-dia-home');
+  if (!el) return;
+  const dow = new Date().getDay();
+  const tem = students.some(s => scheduleData[s.id]?.scheduledDays?.includes(dow));
+  if (new Date().getHours() < 20 || !tem) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'block';
+  el.innerHTML = `<div onclick="gerarResumoDia()" style="background:var(--accent-dim);border:1px solid var(--accent-mid);border-radius:13px;padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;gap:11px;cursor:pointer">
+    <div style="font-size:22px">📋</div>
+    <div style="flex:1"><div style="font-size:13px;font-weight:700;color:var(--accent)">Fechar o dia</div><div style="font-size:11px;color:var(--text2);margin-top:2px">Enviar o resumo de hoje por WhatsApp</div></div>
+    <div style="color:var(--accent);font-size:18px">›</div></div>`;
+}
+function gerarResumoMes(key, label) {
+  const f = mesFin(key);
+  const [ano] = key.split('-');
+  let pres = 0, falt = 0;
+  students.forEach(s => Object.entries(attendanceData[s.id] || {}).forEach(([k, v]) => {
+    if (k.startsWith(key)) { if (v === 'present') pres++; else if (v === 'absent') falt++; }
+  }));
+  let msg = `📊 *Resumo de ${label}/${ano}*\n\n💰 Recebido: ${fmtMoeda(f.recebido)}\n🧾 Gastos: ${fmtMoeda(f.custos)}\n✅ Saldo: ${fmtMoeda(f.saldo)}\n`;
+  if (f.receitas.length) {
+    msg += `\n👥 *Pagamentos (${f.receitas.length})*\n` + f.receitas.map(r => `   • ${r.studentName.split(' ')[0]} — ${fmtMoeda(parseFloat(r.valor || 0))}`).join('\n') + '\n';
+  }
+  msg += `\n🏋️ Aulas realizadas: ${pres}\n❌ Faltas: ${falt}`;
+  const atrasados = students.filter(s => payInfo(s)?.atrasado).length;
+  if (key === chaveMesAno(new Date())) msg += `\n⏳ Mensalidades em atraso: ${atrasados}`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  toast('📤 Resumo do mês gerado!');
+}
+
+// ══════════════════════════════════════════
+// BOTÃO "HOJE"
+// ══════════════════════════════════════════
+function irParaHoje() {
+  agendaView = 'hora'; agendaHoraDk = null;
+  try { localStorage.setItem('fp_agenda_view', 'hora'); } catch(e) {}
+  showNav('agenda');
+}
+function atualizarFabHoje() {
+  const b = document.getElementById('fab-hoje');
+  if (!b) return;
+  const ok = ['home','dashboard','fases','supabase','planejamento','mensalidade'].includes(currentScreen) || (currentScreen === 'agenda' && agendaView !== 'hora');
+  b.style.display = ok ? 'flex' : 'none';
 }
 
 // ══════════════════════════════════════════
@@ -5223,7 +5402,7 @@ function exportarBackup() {
   const backup = { app: 'Personal VS', version: 1, exportedAt: new Date().toISOString(), data: {} };
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (key && key.startsWith('fp_')) backup.data[key] = localStorage.getItem(key);
+    if (key && key.startsWith('fp_') && key !== 'fp_ultimo_backup') backup.data[key] = localStorage.getItem(key);
   }
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -5232,6 +5411,8 @@ function exportarBackup() {
   a.href = url; a.download = `personalvs-backup-${dataStr}.json`;
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  try { localStorage.setItem('fp_ultimo_backup', new Date().toISOString()); } catch(e) {}
+  atualizarBackupInfo(); renderBackupAlertHome();
   toast('⬇️ Backup baixado!');
 }
 async function importarBackup(event) {
@@ -5244,8 +5425,9 @@ async function importarBackup(event) {
     const ok = await showConfirm('⚠️', 'Restaurar backup?', 'Isso vai substituir todos os dados atuais do app pelos do arquivo. Essa ação não pode ser desfeita.', 'Restaurar');
     if (!ok) { event.target.value = ''; return; }
     Object.entries(backup.data).forEach(([key, value]) => localStorage.setItem(key, value));
-    toast('✅ Backup restaurado! Recarregando...');
-    setTimeout(() => location.reload(), 1200);
+    try { clearTimeout(_syncTimers.__students__); flushStudentsSync(); SYNC_KEYS.forEach(k => { clearTimeout(_syncTimers[k]); flushSyncKey(k); }); } catch(e) {}
+    toast('✅ Backup restaurado! Recarregando...', 3000);
+    setTimeout(() => location.reload(), 3200);
   } catch (e) {
     toast('❌ Erro ao ler o arquivo de backup');
   }
@@ -6831,7 +7013,8 @@ function abrirDetalheMes(key, label) {
         <div style="display:flex;gap:8px">${card('Recebido', f.recebido, 'var(--accent)')}${card('Gastos', f.custos, 'var(--red)')}${card('Saldo', f.saldo, f.saldo>=0?'var(--accent)':'var(--red)')}</div>
         ${sub('Pagamentos recebidos ('+itens.length+')')}${recHtml}
         ${sub('Gastos do mês')}${gastoHtml}
-        <button class="btn btn-outline btn-full btn-sm" style="margin-top:16px" onclick="closeDetalheMes(); editarMesHistorico('${key}','${label}')">✏️ Editar valor recebido do mês</button>
+        <button class="btn btn-primary btn-full btn-sm" style="margin-top:16px" onclick="gerarResumoMes('${key}','${label}')">📤 Enviar resumo do mês por WhatsApp</button>
+        <button class="btn btn-outline btn-full btn-sm" style="margin-top:8px" onclick="closeDetalheMes(); editarMesHistorico('${key}','${label}')">✏️ Editar valor recebido do mês</button>
       </div>
     </div>`);
 }

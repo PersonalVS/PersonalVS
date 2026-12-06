@@ -1339,6 +1339,7 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
       <div id="pay-alert-home" style="display:none"></div>
       <div id="pacote-alert-home" style="display:none"></div>
       <div id="backup-alert-home" style="display:none"></div>
+      <div id="reajuste-alert-home" style="display:none"></div>
       <div id="resumo-dia-home" style="display:none"></div>
       <div class="stats-row" id="stats-row"></div>
       <div class="search-wrap">
@@ -2564,7 +2565,7 @@ function goBack() {
 // ══════════════════════════════════════════
 // HOME
 // ══════════════════════════════════════════
-function renderHome() { renderGreeting(); renderBirthdayAlertHome(); renderContasAlertHome(); renderPayAlertHome(); renderPacoteAlertHome(); renderBackupAlertHome(); renderResumoDiaHome(); renderStats(); renderStudentList(); }
+function renderHome() { renderGreeting(); renderBirthdayAlertHome(); renderContasAlertHome(); renderPayAlertHome(); renderPacoteAlertHome(); renderReajusteAlertHome(); renderBackupAlertHome(); renderResumoDiaHome(); renderStats(); renderStudentList(); }
 
 // ══════════════════════════════════════════
 // 🎂 Lembrete de aniversário (tela inicial)
@@ -2959,6 +2960,7 @@ function saveStudent() {
       if (mudancas.length) historicoAlteracoes.push({ date: new Date().toISOString(), mudancas });
 
       students[idx] = { ...prev, ...data, progressHistory: history, historicoAlteracoes };
+      if (data.valor && (prev.valor || '') !== data.valor) { students[idx].valorDesde = dateKey(new Date()); delete students[idx].reajusteAdiadoAte; }
       applyManualPayToggle(students[idx], data.payStatus, prevPayStatus);
       save();
       toast('✅ Aluno atualizado!');
@@ -3973,6 +3975,7 @@ function abrirWppMenu(id) {
         ${opt('aula','🏋️','Confirmação de aula','Pergunta se o aluno confirma a próxima aula')}
         ${opt('pagamento','💰','Mensalidade','Avisa que o pagamento está próximo (ou atrasado)')}
         ${opt('reposicao','🔁','Reposição de aula','Combina dia e horário da aula a repor')}
+        ${s.valor ? `<button onclick="fecharWppMenu();abrirReajuste('${id}')" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:13px;padding:13px 14px;margin-bottom:9px;cursor:pointer;color:var(--text);font-family:'DM Sans',sans-serif"><span style="font-size:22px">📈</span><span><div style="font-weight:700;font-size:13.5px">Reajuste de mensalidade</div><div style="font-size:11.5px;color:var(--text3);margin-top:2px">Monta o aviso com o novo valor</div></span></button>` : ''}
         ${s.pacoteTotal && s.pacoteInicio ? opt('pacote','📦','Renovação de pacote','Avisa que o pacote está acabando') : ''}
         <button class="btn btn-ghost btn-full" onclick="fecharWppMenu()">Cancelar</button>
       </div>
@@ -4394,6 +4397,131 @@ function salvarReciboCfg() {
   document.getElementById('recibo-cfg-overlay')?.remove();
   atualizarPreviaRecibo();
   toast('✅ Dados salvos!');
+}
+
+
+// ══════════════════════════════════════════
+// REAJUSTE DE MENSALIDADE
+// ══════════════════════════════════════════
+const REAJUSTE_MESES = 12;
+function valorDesdeData(s) {
+  if (s.valorDesde) return new Date(s.valorDesde + 'T00:00:00');
+  const h = (s.historicoAlteracoes || []).filter(a => (a.mudancas || []).some(m => m.campo === 'Valor mensal')).pop();
+  if (h) return new Date(h.date);
+  if (s.progressHistory && s.progressHistory[0]?.date) return new Date(s.progressHistory[0].date);
+  const r = receitasLog.filter(x => x.studentId === s.id).sort((a, b) => new Date(a.data) - new Date(b.data))[0];
+  return r ? new Date(r.data) : null;
+}
+function mesesDesde(d) { return d ? Math.floor((Date.now() - d.getTime()) / (86400000 * 30.4)) : null; }
+function precisaReajuste(s) {
+  if (!parseFloat(s.valor || 0)) return null;
+  if (s.reajusteAdiadoAte && new Date(s.reajusteAdiadoAte) > new Date()) return null;
+  const d = valorDesdeData(s);
+  const m = mesesDesde(d);
+  return (m !== null && m >= REAJUSTE_MESES) ? { meses: m, desde: d } : null;
+}
+function renderReajusteAlertHome() {
+  const el = document.getElementById('reajuste-alert-home');
+  if (!el) return;
+  const lista = students.map(s => ({ s, r: precisaReajuste(s) })).filter(x => x.r).sort((a, b) => b.r.meses - a.r.meses);
+  if (!lista.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'block';
+  el.innerHTML = `<div style="background:rgba(var(--accent-rgb),.08);border:1px solid var(--accent-mid);border-radius:13px;padding:12px 14px;margin-bottom:14px">
+    <div style="font-size:13px;font-weight:700;color:var(--accent);margin-bottom:6px">📈 ${lista.length} aluno${lista.length!==1?'s':''} para reajustar</div>
+    ${lista.slice(0, 5).map(({ s, r }) => `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--border)">
+      <div style="flex:1;min-width:0"><span style="font-weight:700;font-size:13px">${s.name.split(' ')[0]}</span>
+      <div style="font-size:11px;color:var(--text2)">${fmtMoeda(parseFloat(s.valor))} há ${r.meses} meses</div></div>
+      <button onclick="abrirReajuste('${s.id}')" style="font-size:10.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--accent);background:var(--accent-dim);color:var(--accent);cursor:pointer;font-weight:700">📈 Reajustar</button>
+      <button onclick="adiarReajuste('${s.id}')" title="Lembrar daqui 30 dias" style="font-size:10.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--card2);color:var(--text3);cursor:pointer">⏳</button>
+    </div>`).join('')}
+    ${lista.length > 5 ? `<div style="font-size:11px;color:var(--text3);margin-top:6px">+ ${lista.length - 5} aluno(s)</div>` : ''}
+  </div>`;
+}
+function adiarReajuste(id) {
+  const s = students.find(x => x.id === id);
+  if (!s) return;
+  const d = new Date(); d.setDate(d.getDate() + 30);
+  s.reajusteAdiadoAte = dateKey(d);
+  save(); renderReajusteAlertHome();
+  toast('⏳ Lembro você em 30 dias');
+}
+let _reajusteId = null;
+function abrirReajuste(id) {
+  const s = students.find(x => x.id === id);
+  if (!s) return;
+  _reajusteId = id;
+  document.querySelectorAll('#reajuste-overlay').forEach(e => e.remove());
+  const atual = parseFloat(s.valor || 0);
+  const novo = Math.round(atual * 1.05 / 5) * 5 || Math.ceil(atual * 1.05);
+  const pi = payInfo(s);
+  let vig = new Date(); vig.setMonth(vig.getMonth() + 1); vig.setDate(1);
+  if (pi && pi.dataVenc && pi.dataVenc > new Date()) vig = pi.dataVenc;
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="reajuste-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:320;display:flex;align-items:flex-end;backdrop-filter:blur(4px)" onclick="if(event.target===this)this.remove()">
+      <div style="background:var(--surface);border:1px solid var(--border2);border-radius:22px 22px 0 0;padding:20px 16px calc(env(safe-area-inset-bottom,0px) + 20px);width:100%;max-height:92vh;overflow-y:auto;animation:slideUp .28s ease">
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px;margin-bottom:2px">📈 Reajuste — ${s.name.split(' ')[0]}</div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:14px">Valor atual: <b>${fmtMoeda(atual)}</b>${valorDesdeData(s) ? ' · desde ' + valorDesdeData(s).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : ''}</div>
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <div style="flex:1"><div class="form-label">Reajuste (%)</div><input class="form-input" id="rj-pct" type="number" step="0.1" inputmode="decimal" value="${((novo / atual - 1) * 100).toFixed(1)}" oninput="atualizarReajuste('pct')"/></div>
+          <div style="flex:1"><div class="form-label">Novo valor (R$)</div><input class="form-input" id="rj-novo" type="number" step="0.01" inputmode="decimal" value="${novo}" oninput="atualizarReajuste('novo')"/></div>
+        </div>
+        <div class="form-label">Vale a partir de</div>
+        <input class="form-input" id="rj-vig" type="date" value="${dateKey(vig)}" oninput="atualizarReajuste('vig')" style="margin-bottom:12px"/>
+        <div class="form-label">Mensagem (pode editar)</div>
+        <textarea class="form-textarea" id="rj-msg" rows="9" style="margin-bottom:12px"></textarea>
+        <button class="btn btn-primary btn-full" onclick="enviarReajusteWpp()">💬 Enviar no WhatsApp</button>
+        <button class="btn btn-outline btn-full" style="margin-top:8px" onclick="aplicarReajuste()">✅ Aplicar novo valor no cadastro</button>
+        <button class="btn btn-ghost btn-full" style="margin-top:8px" onclick="document.getElementById('reajuste-overlay').remove()">Fechar</button>
+      </div>
+    </div>`);
+  atualizarReajuste('init');
+}
+function atualizarReajuste(origem) {
+  const s = students.find(x => x.id === _reajusteId);
+  if (!s) return;
+  const atual = parseFloat(s.valor || 0);
+  const pctEl = document.getElementById('rj-pct'), novoEl = document.getElementById('rj-novo');
+  if (origem === 'pct') novoEl.value = (Math.round(atual * (1 + (parseFloat(pctEl.value) || 0) / 100) / 5) * 5) || Math.round(atual);
+  if (origem === 'novo') pctEl.value = atual ? (((parseFloat(novoEl.value) || 0) / atual - 1) * 100).toFixed(1) : '';
+  const novo = parseFloat(novoEl.value) || 0;
+  const pct = atual ? ((novo / atual - 1) * 100) : 0;
+  const vig = document.getElementById('rj-vig').value;
+  const desde = valorDesdeData(s);
+  const desdeTxt = desde ? ` desde ${desde.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}` : '';
+  const vigTxt = vig ? new Date(vig + 'T00:00:00').toLocaleDateString('pt-BR') : 'a próxima mensalidade';
+  document.getElementById('rj-msg').value =
+`Oi, ${s.name.split(' ')[0]}! 👋
+
+Tudo bem? Quero agradecer pela confiança e pela dedicação nos treinos. 💪
+
+Sua mensalidade está em ${fmtMoeda(atual)}${desdeTxt}. Para manter a qualidade do acompanhamento, a partir de ${vigTxt} o valor passa a ser *${fmtMoeda(novo)}* (reajuste de ${pct.toFixed(1).replace('.', ',')}%).
+
+Qualquer dúvida, é só me chamar! 🙏`;
+}
+function enviarReajusteWpp() {
+  const msg = document.getElementById('rj-msg').value.trim();
+  if (!msg) return;
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  toast('💬 WhatsApp aberto! Depois toque em "Aplicar novo valor".', 3500);
+}
+async function aplicarReajuste() {
+  const s = students.find(x => x.id === _reajusteId);
+  if (!s) return;
+  const novo = parseFloat(document.getElementById('rj-novo').value);
+  if (!(novo > 0)) { toast('⚠️ Informe o novo valor'); return; }
+  const vig = document.getElementById('rj-vig').value || dateKey(new Date());
+  const ok = await showConfirm('📈', 'Aplicar novo valor?', `${s.name.split(' ')[0]}: ${fmtMoeda(parseFloat(s.valor))} → ${fmtMoeda(novo)}. O valor passa a valer já no cadastro.`, 'Aplicar');
+  if (!ok) return;
+  const hist = Array.isArray(s.historicoAlteracoes) ? s.historicoAlteracoes : [];
+  hist.push({ date: new Date().toISOString(), mudancas: [{ campo: 'Valor mensal', de: String(s.valor), para: String(novo) }] });
+  s.historicoAlteracoes = hist;
+  s.valor = String(novo);
+  s.valorDesde = vig;
+  delete s.reajusteAdiadoAte;
+  save();
+  document.getElementById('reajuste-overlay')?.remove();
+  renderHome(); renderStudentList();
+  toast('✅ Novo valor aplicado!');
 }
 
 // ══════════════════════════════════════════

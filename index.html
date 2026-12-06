@@ -989,6 +989,8 @@ html,body{height:100%;height:100dvh;overflow:hidden;font-family:'DM Sans',sans-s
 .ex-actions{display:flex;gap:5px;flex-wrap:wrap}
 .icon-btn{width:30px;height:30px;border-radius:8px;cursor:pointer;background:var(--card2);border:1px solid var(--border);color:var(--text3);font-size:12px;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
 .icon-btn:active{transform:scale(.88)}
+.s-actions{display:flex;gap:6px;align-items:center}
+.s-actions .wpp-btn,.s-actions .icon-btn{width:34px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
 .icon-btn.danger{color:var(--red);border-color:rgba(255,77,106,.3);background:rgba(255,77,106,.08)}
 
 /* MEDIA */
@@ -2782,9 +2784,11 @@ function renderStudentList() {
       </div>
       <div class="s-right">
         <span class="badge ${hasEx ? 'badge-green' : 'badge-orange'}">${hasEx ? 'Ativo' : 'Pendente'}</span>
+        <div class="s-actions">
         <button class="wpp-btn" title="Gerar recibo" style="color:var(--text2);border-color:var(--border);background:var(--card2)" onclick="event.stopPropagation();abrirRecibo('${s.id}')">🧾</button>
         <button class="wpp-btn" title="Enviar mensagem pronta" onclick="event.stopPropagation();abrirWppMenu('${s.id}')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#25d366" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M4 20l1.4-4.2A8 8 0 1 1 8.3 18.6z"/><path d="M9.2 8.6c.3 2.9 2.4 5 5.3 5.4l1.1-1.4-2-1-.8.7c-.9-.4-1.6-1.1-2-2l.7-.8-1-2z" fill="#25d366" stroke="none"/></svg></button>
         <button class="icon-btn danger" onclick="deleteStudent(event,'${s.id}')">🗑</button>
+        </div>
       </div>
     </div>`;
   }).join('');

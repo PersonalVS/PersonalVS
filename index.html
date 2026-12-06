@@ -56,7 +56,7 @@ const APP_VERSION = '2026.08.08-receitas-detalhe';
 const SYNC_KEYS = new Set([
   'fp_attendance', 'fp_schedule', 'fp_notas_rapidas', 'fp_aulas_repor',
   'fp_falta_motivos', 'fp_lista_espera', 'fp_horario_trabalho',
-  'fp_mvp_fases', 'fp_dash_hist', 'fp_receitas_log', 'fp_extratos', 'fp_recibo_cfg', 'fp_recibos',
+  'fp_mvp_fases', 'fp_dash_hist', 'fp_receitas_log', 'fp_extratos', 'fp_recibo_cfg', 'fp_recibos', 'fp_pix_cfg', 'fp_artigos_fav',
   'fp_cartao_contato', 'fp_contas_pagar', 'fp_planejamento',
 ]);
 
@@ -67,7 +67,7 @@ const SYNC_KEYS = new Set([
 const SYNC_DEFAULTS = {
   fp_attendance: {}, fp_schedule: {}, fp_notas_rapidas: [], fp_aulas_repor: [],
   fp_falta_motivos: {}, fp_lista_espera: [], fp_horario_trabalho: null,
-  fp_mvp_fases: {}, fp_dash_hist: {}, fp_receitas_log: [], fp_extratos: {}, fp_recibo_cfg: {}, fp_recibos: {},
+  fp_mvp_fases: {}, fp_dash_hist: {}, fp_receitas_log: [], fp_extratos: {}, fp_recibo_cfg: {}, fp_recibos: {}, fp_pix_cfg: {}, fp_artigos_fav: [],
   fp_cartao_contato: '', fp_contas_pagar: [], fp_planejamento: [],
 };
 
@@ -1314,6 +1314,7 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
     <div id="top-title"></div>
     <div class="spacer"></div>
     <div id="sync-indicator" onclick="showNav('supabase')" title="Dados salvos neste aparelho" style="display:none;font-size:15px;cursor:pointer;margin-right:8px;opacity:.85">✅</div>
+    <button class="theme-btn" onclick="abrirBusca()" title="Buscar no app" style="margin-right:8px">🔍</button>
     <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Alternar tema">🌙</button>
   </div>
 
@@ -1844,6 +1845,9 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
         <div style="font-size:11px;color:var(--text3);margin-top:10px;line-height:1.5">💡 Restaurar substitui os dados atuais pelos do arquivo — use com cuidado.</div>
       </div>
     </div>
+
+    <!-- ══ ARTIGOS CIENTÍFICOS ══ -->
+    <div class="screen" id="screen-artigos"><div id="artigos-root"></div></div>
 
     <!-- ══ PLANEJAMENTO ══ -->
     <div class="screen" id="screen-planejamento">
@@ -2525,6 +2529,7 @@ function showScreen(name) {
   if (name === 'fases') initCriativo();
   if (name === 'supabase') sbStatusCard();
   if (name === 'home') checkNotifBanner();
+  if (name === 'artigos') document.getElementById('top-title').textContent = '📚 Artigos científicos';
   if (name === 'dashboard') renderDashboard();
   if (name === 'fases') atualizarBackupInfo();
   atualizarFabHoje();
@@ -2555,6 +2560,7 @@ function showNav(tab) {
   else if (tab === 'supabase') { document.getElementById('nav-supabase').classList.add('active'); showScreen('supabase'); }
   else if (tab === 'planejamento') { document.getElementById('nav-planejamento').classList.add('active'); showScreen('planejamento'); initPlanejamentoScreen(); }
   else if (tab === 'nutri') { showScreen('nutri'); }
+  else if (tab === 'artigos') { showScreen('artigos'); initArtigosScreen(); }
 }
 function goBack() {
   if (currentScreen === 'progress') showStudentDetail(selectedStudentId);
@@ -3949,10 +3955,11 @@ function montarMsgWpp(s, tipo) {
   if (tipo === 'pagamento') {
     const pi = payInfo(s);
     const valor = s.valor ? ` (R$ ${parseFloat(s.valor).toFixed(2).replace('.',',')})` : '';
-    if (pi?.atrasado) return `Oi, ${nome}! 👋\n\nPassando para lembrar que a mensalidade${valor} venceu em ${pi.dataVenc.toLocaleDateString('pt-BR')}. Consegue me enviar o comprovante quando puder? 🙏`;
-    if (pi && pi.diffDias === 0) return `Oi, ${nome}! 👋\n\nSua mensalidade${valor} vence *hoje*. Qualquer dúvida, me avise! 🙏`;
-    if (pi) return `Oi, ${nome}! 👋\n\nSua mensalidade${valor} vence em *${pi.dataVenc.toLocaleDateString('pt-BR')}* (${pi.diffDias} dia${pi.diffDias!==1?'s':''}). Qualquer dúvida, me avise! 🙏`;
-    return `Oi, ${nome}! 👋\n\nPassando para lembrar da sua mensalidade${valor}. Qualquer dúvida, me avise! 🙏`;
+    const pix = textoPix(parseFloat(s.valor || 0));
+    if (pi?.atrasado) return `Oi, ${nome}! 👋\n\nPassando para lembrar que a mensalidade${valor} venceu em ${pi.dataVenc.toLocaleDateString('pt-BR')}. Consegue me enviar o comprovante quando puder? 🙏${pix}`;
+    if (pi && pi.diffDias === 0) return `Oi, ${nome}! 👋\n\nSua mensalidade${valor} vence *hoje*. Qualquer dúvida, me avise! 🙏${pix}`;
+    if (pi) return `Oi, ${nome}! 👋\n\nSua mensalidade${valor} vence em *${pi.dataVenc.toLocaleDateString('pt-BR')}* (${pi.diffDias} dia${pi.diffDias!==1?'s':''}). Qualquer dúvida, me avise! 🙏${pix}`;
+    return `Oi, ${nome}! 👋\n\nPassando para lembrar da sua mensalidade${valor}. Qualquer dúvida, me avise! 🙏${pix}`;
   }
   if (tipo === 'pacote') {
     const rest = parseInt(s.pacoteTotal) - sessoesUsadasNoPacote(s);
@@ -3981,6 +3988,7 @@ function abrirWppMenu(id) {
         ${opt('reposicao','🔁','Reposição de aula','Combina dia e horário da aula a repor')}
         ${s.valor ? `<button onclick="fecharWppMenu();abrirReajuste('${id}')" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:13px;padding:13px 14px;margin-bottom:9px;cursor:pointer;color:var(--text);font-family:'DM Sans',sans-serif"><span style="font-size:22px">📈</span><span><div style="font-weight:700;font-size:13.5px">Reajuste de mensalidade</div><div style="font-size:11.5px;color:var(--text3);margin-top:2px">Monta o aviso com o novo valor</div></span></button>` : ''}
         ${s.pacoteTotal && s.pacoteInicio ? opt('pacote','📦','Renovação de pacote','Avisa que o pacote está acabando') : ''}
+        <button onclick="fecharWppMenu();abrirPixCfg()" style="background:none;border:none;color:var(--text3);font-size:11.5px;cursor:pointer;margin:2px 0 12px;padding:0;text-decoration:underline">⚙️ Chave Pix usada nas cobranças</button>
         <button class="btn btn-ghost btn-full" onclick="fecharWppMenu()">Cancelar</button>
       </div>
     </div>`);
@@ -4526,6 +4534,235 @@ async function aplicarReajuste() {
   document.getElementById('reajuste-overlay')?.remove();
   renderHome(); renderStudentList();
   toast('✅ Novo valor aplicado!');
+}
+
+
+// ══════════════════════════════════════════
+// PIX — copia e cola (BR Code estático)
+// ══════════════════════════════════════════
+function pixCfg() {
+  const d = { chave: '+5585996038644', nome: 'VICTOR SARAIVA', cidade: 'FORTALEZA' };
+  try { return { ...d, ...JSON.parse(localStorage.getItem('fp_pix_cfg') || '{}') }; } catch(e) { return d; }
+}
+function _pixLimpo(t, max) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]/g, '').toUpperCase().slice(0, max).trim(); }
+function _tlv(id, v) { return id + String(v.length).padStart(2, '0') + v; }
+function _crc16(str) {
+  let crc = 0xFFFF;
+  for (let i = 0; i < str.length; i++) {
+    crc ^= str.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+    crc &= 0xFFFF;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+function gerarPixPayload(valor, cfgOverride) {
+  const c = cfgOverride || pixCfg();
+  const chave = String(c.chave || '').trim();
+  if (!chave) return '';
+  const mai = _tlv('00', 'br.gov.bcb.pix') + _tlv('01', chave);
+  let p = _tlv('00', '01') + _tlv('01', '11') + _tlv('26', mai) + _tlv('52', '0000') + _tlv('53', '986')
+        + (valor > 0 ? _tlv('54', Number(valor).toFixed(2)) : '')
+        + _tlv('58', 'BR') + _tlv('59', _pixLimpo(c.nome, 25) || 'RECEBEDOR') + _tlv('60', _pixLimpo(c.cidade, 15) || 'BRASIL')
+        + _tlv('62', _tlv('05', '***')) + '6304';
+  return p + _crc16(p);
+}
+function textoPix(valor) {
+  const code = gerarPixPayload(valor);
+  if (!code) return '';
+  return `\n\n💸 *Pagamento via Pix* (copia e cola):\n${code}\n\nChave Pix (telefone): ${pixCfg().chave}`;
+}
+function abrirPixCfg() {
+  const c = pixCfg();
+  document.querySelectorAll('#pix-cfg-overlay').forEach(e => e.remove());
+  const campo = (id, rot, val, ph) => `<div class="form-label">${rot}</div><input class="form-input" id="${id}" type="text" value="${String(val).replace(/"/g, '&quot;')}" placeholder="${ph}" style="margin-bottom:12px"/>`;
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="pix-cfg-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:330;display:flex;align-items:flex-end;backdrop-filter:blur(4px)" onclick="if(event.target===this)this.remove()">
+      <div style="background:var(--surface);border:1px solid var(--border2);border-radius:22px 22px 0 0;padding:20px 16px calc(env(safe-area-inset-bottom,0px) + 20px);width:100%;animation:slideUp .28s ease">
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px;margin-bottom:4px">💸 Chave Pix</div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:14px">Vai junto na mensagem de cobrança. Telefone no formato +55DDDNÚMERO. Se usar CPF, e-mail ou chave aleatória, digite a chave exatamente como ela é.</div>
+        ${campo('pix-chave', 'Chave Pix', c.chave, '+5585999999999')}
+        ${campo('pix-nome', 'Nome do recebedor (até 25 letras)', c.nome, 'VICTOR SARAIVA')}
+        ${campo('pix-cidade', 'Cidade (até 15 letras)', c.cidade, 'FORTALEZA')}
+        <div class="btn-row"><button class="btn btn-ghost" onclick="document.getElementById('pix-cfg-overlay').remove()">Cancelar</button>
+        <button class="btn btn-primary" style="flex:1" onclick="salvarPixCfg()">Salvar</button></div>
+      </div>
+    </div>`);
+}
+function salvarPixCfg() {
+  const v = id => document.getElementById(id).value.trim();
+  if (!v('pix-chave')) { toast('⚠️ Informe a chave Pix'); return; }
+  localStorage.setItem('fp_pix_cfg', JSON.stringify({ chave: v('pix-chave'), nome: v('pix-nome'), cidade: v('pix-cidade') }));
+  document.getElementById('pix-cfg-overlay')?.remove();
+  toast('✅ Chave Pix salva!');
+}
+
+// ══════════════════════════════════════════
+// BUSCA GERAL (lupa)
+// ══════════════════════════════════════════
+function _norm(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+function _esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+const BUSCA_TELAS = [
+  { i: '📅', t: 'Agenda', k: 'agenda horario aulas semana hora', a: "showNav('agenda')" },
+  { i: '📈', t: 'Finanças', k: 'financas dinheiro recebido custos extrato lucro mes grafico', a: "showNav('dashboard')" },
+  { i: '💰', t: 'Mensalidades', k: 'mensalidade pagamento cobrar vencimento atrasado', a: "showNav('mensalidade')" },
+  { i: '🛡️', t: 'Backup de dados', k: 'backup dados restaurar exportar', a: "showNav('fases')" },
+  { i: '🗒️', t: 'Planejamento', k: 'planos metas planejamento tarefas', a: "showNav('planejamento')" },
+  { i: '☁️', t: 'Nuvem / sincronização', k: 'nuvem sincronizar conta supabase', a: "showNav('supabase')" },
+  { i: '📚', t: 'Artigos científicos', k: 'artigos cientificos pubmed estudos pesquisa ciencia', a: "showNav('artigos')" },
+];
+function abrirBusca() {
+  document.querySelectorAll('#busca-overlay').forEach(e => e.remove());
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="busca-overlay" style="position:fixed;inset:0;background:var(--bg);z-index:400;display:flex;flex-direction:column;padding-top:var(--safe-top,0px)">
+      <div style="display:flex;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border)">
+        <input id="busca-input" class="form-input" type="search" placeholder="🔍 Buscar aluno, pagamento, conta, tela..." oninput="buscarGeral(this.value)" autocomplete="off" style="flex:1;margin:0"/>
+        <button class="btn btn-ghost" onclick="fecharBusca()" style="padding:10px 12px">✕</button>
+      </div>
+      <div id="busca-res" style="flex:1;overflow-y:auto;padding:12px 14px calc(env(safe-area-inset-bottom,0px) + 20px)"></div>
+    </div>`);
+  buscarGeral('');
+  setTimeout(() => document.getElementById('busca-input')?.focus(), 80);
+}
+function fecharBusca() { document.querySelectorAll('#busca-overlay').forEach(e => e.remove()); }
+function buscaIr(code) { fecharBusca(); setTimeout(() => (new Function(code))(), 30); }
+function buscarGeral(q) {
+  const box = document.getElementById('busca-res');
+  if (!box) return;
+  const n = _norm(q.trim());
+  const grupo = (tit, linhas) => linhas.length ? `<div style="font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin:14px 0 6px">${tit}</div>${linhas.join('')}` : '';
+  const linha = (ic, tit, sub, ir, extra) => `<div style="display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:7px">
+    <div onclick="${ir}" style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer"><span style="font-size:18px">${ic}</span>
+    <div style="min-width:0"><div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(tit)}</div>${sub ? `<div style="font-size:11px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(sub)}</div>` : ''}</div></div>${extra || ''}</div>`;
+  const telas = BUSCA_TELAS.filter(t => !n || _norm(t.t + ' ' + t.k).includes(n));
+  if (!n) { box.innerHTML = grupo('Atalhos', telas.map(t => linha(t.i, t.t, '', `buscaIr(&quot;${t.a}&quot;)`))); return; }
+  const als = students.filter(s => _norm([s.name, s.goal, s.obs, (s.tags || []).join(' ')].join(' ')).includes(n)).slice(0, 8)
+    .map(s => linha('👤', s.name, s.goal || (s.valor ? fmtMoeda(parseFloat(s.valor)) + ' / mês' : ''), `buscaIr(&quot;showStudentDetail('${s.id}')&quot;)`,
+      `<button class="wpp-btn" onclick="fecharBusca();abrirWppMenu('${s.id}')" style="flex-shrink:0">💬</button><button class="wpp-btn" onclick="fecharBusca();abrirRecibo('${s.id}')" style="flex-shrink:0;color:var(--text2);border-color:var(--border);background:var(--card2)">🧾</button>`));
+  const pags = receitasLog.filter(r => _norm(r.studentName).includes(n)).sort((a, b) => new Date(b.data) - new Date(a.data)).slice(0, 6)
+    .map(r => linha('💵', `${r.studentName} — ${fmtMoeda(parseFloat(r.valor || 0))}`, new Date(r.data).toLocaleDateString('pt-BR') + ' · toque para gerar recibo', `buscaIr(&quot;abrirRecibo('${r.studentId}','${r.id}')&quot;)`));
+  const contas = contasPagar.filter(c => _norm(c.item).includes(n)).slice(0, 5)
+    .map(c => linha('🧾', c.item, fmtMoeda(parseFloat(c.valor || 0)) + (c.recorrente ? ' · recorrente' : ''), `buscaIr(&quot;showNav('dashboard')&quot;)`));
+  const plan = planejamentoItems.filter(p => _norm((p.titulo || '') + ' ' + (p.descricao || '')).includes(n)).slice(0, 5)
+    .map(p => linha('🗒️', p.titulo, p.descricao || '', `buscaIr(&quot;showNav('planejamento')&quot;)`));
+  const art = `<div onclick="buscaIr(&quot;showNav('artigos');setTimeout(()=>{document.getElementById('art-q').value=${_esc(JSON.stringify(q.trim())).replace(/"/g, '&quot;')};buscarArtigos();},50)&quot;)" style="background:var(--accent-dim);border:1px solid var(--accent-mid);border-radius:12px;padding:11px 13px;margin-top:14px;cursor:pointer;font-size:13px;font-weight:700;color:var(--accent)">📚 Buscar “${_esc(q.trim())}” em artigos científicos ›</div>`;
+  const vazio = !(als.length + pags.length + contas.length + plan.length + telas.length);
+  box.innerHTML = grupo('Alunos', als) + grupo('Telas', telas.map(t => linha(t.i, t.t, '', `buscaIr(&quot;${t.a}&quot;)`))) + grupo('Pagamentos', pags) + grupo('Contas a pagar', contas) + grupo('Planejamento', plan)
+    + (vazio ? '<div style="text-align:center;color:var(--text3);font-size:13px;padding:30px 0">Nada encontrado no app.</div>' : '') + art;
+}
+
+// ══════════════════════════════════════════
+// ARTIGOS CIENTÍFICOS — PubMed
+// ══════════════════════════════════════════
+const EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
+let _art = { res: [], aba: 'res', erro: '', carregando: false, q: '', abs: {} };
+function artFavs() { try { return JSON.parse(localStorage.getItem('fp_artigos_fav') || '[]'); } catch(e) { return []; } }
+function initArtigosScreen() {
+  const root = document.getElementById('artigos-root');
+  if (!root) return;
+  const chips = ['resistance training sarcopenia older adults', 'zone 2 training longevity', 'VO2max all-cause mortality', 'protein intake muscle mass aging', 'exercise bone density osteoporosis'];
+  root.innerHTML = `
+    <div class="card" style="margin-bottom:12px">
+      <div class="card-title">📚 Pesquisar no PubMed</div>
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <input id="art-q" class="form-input" type="search" placeholder="Ex.: resistance training sarcopenia" onkeydown="if(event.key==='Enter')buscarArtigos()" style="flex:1;margin:0"/>
+        <button class="btn btn-primary" onclick="buscarArtigos()" style="padding:10px 14px">Buscar</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <select id="art-periodo" class="form-select" style="flex:1"><option value="0">Qualquer data</option><option value="1825" selected>Últimos 5 anos</option><option value="365">Último ano</option></select>
+        <select id="art-tipo" class="form-select" style="flex:1"><option value="all">Todos os tipos</option><option value="rev">Revisões / meta-análises</option><option value="rct">Ensaios clínicos (RCT)</option></select>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Pesquise em inglês para melhores resultados. Os resumos são gratuitos; alguns artigos completos são pagos.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${chips.map(c => `<button class="hr-chip" style="padding:6px 10px;font-size:11px" onclick="document.getElementById('art-q').value=this.textContent;buscarArtigos()">${c}</button>`).join('')}</div>
+    </div>
+    <div class="av-toggle"><button id="art-tab-res" onclick="setArtAba('res')">🔎 Resultados</button><button id="art-tab-fav" onclick="setArtAba('fav')">⭐ Salvos</button></div>
+    <div id="art-lista"></div>`;
+  renderArtLista();
+}
+function setArtAba(a) { _art.aba = a; renderArtLista(); }
+async function buscarArtigos() {
+  const q = document.getElementById('art-q').value.trim();
+  if (!q) { toast('⚠️ Digite o assunto da pesquisa'); return; }
+  const per = document.getElementById('art-periodo').value, tipo = document.getElementById('art-tipo').value;
+  let term = q;
+  if (tipo === 'rev') term += ' AND (systematic review[pt] OR meta-analysis[pt] OR review[pt])';
+  if (tipo === 'rct') term += ' AND randomized controlled trial[pt]';
+  _art.q = q; _art.aba = 'res'; _art.erro = ''; _art.carregando = true; renderArtLista();
+  try {
+    const url = `${EUTILS}/esearch.fcgi?db=pubmed&retmode=json&retmax=15&sort=relevance&term=${encodeURIComponent(term)}` + (per !== '0' ? `&datetype=pdat&reldate=${per}` : '');
+    const j = await (await fetch(url)).json();
+    const ids = (j.esearchresult && j.esearchresult.idlist) || [];
+    if (!ids.length) { _art.res = []; }
+    else {
+      const sj = await (await fetch(`${EUTILS}/esummary.fcgi?db=pubmed&retmode=json&id=${ids.join(',')}`)).json();
+      _art.res = ids.map(id => sj.result[id]).filter(Boolean).map(r => ({
+        pmid: r.uid, title: String(r.title || '').replace(/\.$/, ''), journal: r.fulljournalname || r.source || '',
+        year: String(r.pubdate || '').slice(0, 4), authors: (r.authors || []).map(a => a.name),
+        doi: ((r.articleids || []).find(a => a.idtype === 'doi') || {}).value || ''
+      }));
+    }
+  } catch(e) { _art.erro = 'Não consegui acessar o PubMed agora. Confira sua internet e tente de novo.'; _art.res = []; }
+  _art.carregando = false; renderArtLista();
+}
+function artCard(a, salvo) {
+  const au = a.authors.length > 3 ? a.authors.slice(0, 3).join(', ') + ' et al.' : a.authors.join(', ');
+  return `<div class="card" style="margin-bottom:10px">
+    <div style="font-weight:700;font-size:13.5px;line-height:1.4;margin-bottom:4px">${_esc(a.title)}</div>
+    <div style="font-size:11.5px;color:var(--text2)">${_esc(au)}</div>
+    <div style="font-size:11.5px;color:var(--text3);margin:2px 0 10px">${_esc(a.journal)}${a.year ? ' · ' + _esc(a.year) : ''} · PMID ${_esc(a.pmid)}</div>
+    <div id="abs-${a.pmid}" style="display:none;font-size:12.5px;line-height:1.55;color:var(--text2);margin-bottom:10px;white-space:pre-wrap"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn btn-sm btn-outline" onclick="toggleAbstract('${a.pmid}')">📄 Resumo</button>
+      <button class="btn btn-sm ${salvo ? 'btn-primary' : 'btn-ghost'}" onclick="toggleFavArtigo('${a.pmid}')">${salvo ? '⭐ Salvo' : '☆ Salvar'}</button>
+      <a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/${a.pmid}/" style="text-decoration:none">🔗 PubMed</a>
+      ${a.doi ? `<a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" href="https://doi.org/${_esc(a.doi)}" style="text-decoration:none">DOI</a>` : ''}
+      <button class="btn btn-sm btn-ghost" onclick="copiarCitacao('${a.pmid}')">📋 Citar</button>
+    </div></div>`;
+}
+function renderArtLista() {
+  const box = document.getElementById('art-lista');
+  if (!box) return;
+  const favs = artFavs();
+  const tr = document.getElementById('art-tab-res'), tf = document.getElementById('art-tab-fav');
+  if (tr) { tr.className = _art.aba === 'res' ? 'on' : ''; tf.className = _art.aba === 'fav' ? 'on' : ''; tf.textContent = `⭐ Salvos (${favs.length})`; }
+  const ids = new Set(favs.map(f => f.pmid));
+  if (_art.aba === 'fav') {
+    box.innerHTML = favs.length ? favs.map(a => artCard(a, true)).join('') : '<div style="text-align:center;color:var(--text3);font-size:13px;padding:30px 0">Nenhum artigo salvo ainda. Toque em “☆ Salvar” nos resultados.</div>';
+    return;
+  }
+  if (_art.carregando) { box.innerHTML = '<div style="text-align:center;color:var(--text3);padding:30px 0">⏳ Buscando no PubMed...</div>'; return; }
+  if (_art.erro) { box.innerHTML = `<div style="text-align:center;color:var(--red);font-size:13px;padding:24px 0">${_esc(_art.erro)}<br><a href="https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(_art.q)}" target="_blank" rel="noopener" style="color:var(--accent)">Abrir a busca no PubMed</a></div>`; return; }
+  if (!_art.q) { box.innerHTML = '<div style="text-align:center;color:var(--text3);font-size:13px;padding:30px 0">Digite um assunto ou toque numa sugestão.</div>'; return; }
+  box.innerHTML = _art.res.length ? `<div style="font-size:11.5px;color:var(--text3);margin-bottom:8px">${_art.res.length} resultado(s) mais relevantes</div>` + _art.res.map(a => artCard(a, ids.has(a.pmid))).join('') : '<div style="text-align:center;color:var(--text3);font-size:13px;padding:30px 0">Nenhum artigo encontrado. Tente outras palavras em inglês ou amplie o período.</div>';
+}
+function _artPorId(pmid) { return _art.res.find(a => a.pmid === pmid) || artFavs().find(a => a.pmid === pmid); }
+function toggleFavArtigo(pmid) {
+  const favs = artFavs();
+  const i = favs.findIndex(f => f.pmid === pmid);
+  if (i >= 0) favs.splice(i, 1);
+  else { const a = _artPorId(pmid); if (a) favs.unshift(a); }
+  localStorage.setItem('fp_artigos_fav', JSON.stringify(favs));
+  renderArtLista();
+}
+function copiarCitacao(pmid) {
+  const a = _artPorId(pmid);
+  if (!a) return;
+  const txt = `${a.authors.join(', ')}. ${a.title}. ${a.journal}. ${a.year}. PMID: ${a.pmid}${a.doi ? '. doi:' + a.doi : ''}`;
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('📋 Citação copiada!')).catch(() => toast('⚠️ Não consegui copiar'));
+}
+async function toggleAbstract(pmid) {
+  const el = document.getElementById('abs-' + pmid);
+  if (!el) return;
+  if (el.style.display === 'block') { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  if (_art.abs[pmid]) { el.textContent = _art.abs[pmid]; return; }
+  el.textContent = '⏳ Carregando resumo...';
+  try {
+    const xml = await (await fetch(`${EUTILS}/efetch.fcgi?db=pubmed&retmode=xml&id=${pmid}`)).text();
+    const doc = new DOMParser().parseFromString(xml, 'text/xml');
+    const partes = Array.from(doc.querySelectorAll('Abstract AbstractText')).map(n => { const l = n.getAttribute('Label'); return (l ? l + ': ' : '') + n.textContent; });
+    _art.abs[pmid] = partes.join('\n\n') || 'Este artigo não tem resumo disponível no PubMed.';
+  } catch(e) { _art.abs[pmid] = ''; el.textContent = 'Não consegui carregar o resumo agora.'; return; }
+  el.textContent = _art.abs[pmid];
 }
 
 // ══════════════════════════════════════════

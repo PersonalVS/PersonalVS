@@ -56,7 +56,7 @@ const APP_VERSION = '2026.08.08-receitas-detalhe';
 const SYNC_KEYS = new Set([
   'fp_attendance', 'fp_schedule', 'fp_notas_rapidas', 'fp_aulas_repor',
   'fp_falta_motivos', 'fp_lista_espera', 'fp_horario_trabalho',
-  'fp_mvp_fases', 'fp_dash_hist', 'fp_receitas_log', 'fp_extratos',
+  'fp_mvp_fases', 'fp_dash_hist', 'fp_receitas_log', 'fp_extratos', 'fp_recibo_cfg', 'fp_recibos',
   'fp_cartao_contato', 'fp_contas_pagar', 'fp_planejamento',
 ]);
 
@@ -67,7 +67,7 @@ const SYNC_KEYS = new Set([
 const SYNC_DEFAULTS = {
   fp_attendance: {}, fp_schedule: {}, fp_notas_rapidas: [], fp_aulas_repor: [],
   fp_falta_motivos: {}, fp_lista_espera: [], fp_horario_trabalho: null,
-  fp_mvp_fases: {}, fp_dash_hist: {}, fp_receitas_log: [], fp_extratos: {},
+  fp_mvp_fases: {}, fp_dash_hist: {}, fp_receitas_log: [], fp_extratos: {}, fp_recibo_cfg: {}, fp_recibos: {},
   fp_cartao_contato: '', fp_contas_pagar: [], fp_planejamento: [],
 };
 
@@ -4193,6 +4193,208 @@ function atualizarFabHoje() {
   b.style.display = ok ? 'flex' : 'none';
 }
 
+
+// ══════════════════════════════════════════
+// RECIBO DE PAGAMENTO
+// ══════════════════════════════════════════
+const _EXT_U = ['zero','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'];
+const _EXT_D = ['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+const _EXT_C = ['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+function _ext999(n) {
+  if (n === 100) return 'cem';
+  const c = Math.floor(n / 100), r = n % 100, out = [];
+  if (c) out.push(_EXT_C[c]);
+  if (r) {
+    if (r < 20) out.push(_EXT_U[r]);
+    else { const d = Math.floor(r / 10), u = r % 10; out.push(_EXT_D[d] + (u ? ' e ' + _EXT_U[u] : '')); }
+  }
+  return out.join(' e ');
+}
+function _extInt(n) {
+  if (n < 1000) return _ext999(n);
+  const th = Math.floor(n / 1000), r = n % 1000;
+  const mil = th === 1 ? 'mil' : _ext999(th) + ' mil';
+  if (!r) return mil;
+  return mil + ((r < 100 || r % 100 === 0) ? ' e ' : ' ') + _ext999(r);
+}
+function valorPorExtenso(v) {
+  const total = Math.round(v * 100);
+  const reais = Math.floor(total / 100), cent = total % 100;
+  const partes = [];
+  if (reais > 0) partes.push(_extInt(reais) + (reais === 1 ? ' real' : ' reais'));
+  if (cent > 0) partes.push(_extInt(cent) + (cent === 1 ? ' centavo' : ' centavos'));
+  return partes.length ? partes.join(' e ') : 'zero real';
+}
+function reciboCfg() {
+  const d = { nome: 'Victor Saraiva', cref: 'CREF 200001039860-1/CE', doc: '', cidade: 'Fortaleza - CE', servico: 'acompanhamento de treinamento personalizado' };
+  try { return { ...d, ...JSON.parse(localStorage.getItem('fp_recibo_cfg') || '{}') }; } catch(e) { return d; }
+}
+function reciboRegistro() { try { return JSON.parse(localStorage.getItem('fp_recibos') || '{}'); } catch(e) { return {}; } }
+function reciboChave(sid, dataISO, valor, ref) { return [sid, dataISO, Number(valor).toFixed(2), ref].join('|'); }
+function reciboNumero(chave, commit) {
+  const reg = reciboRegistro();
+  if (reg[chave]) return reg[chave];
+  const prox = Math.max(0, ...Object.values(reg).map(Number)) + 1;
+  if (commit) { reg[chave] = prox; localStorage.setItem('fp_recibos', JSON.stringify(reg)); }
+  return prox;
+}
+function dataPorExtenso(dataISO) {
+  const d = new Date(dataISO + 'T00:00:00');
+  return `${d.getDate()} de ${MONTHS_FULL[d.getMonth()]} de ${d.getFullYear()}`;
+}
+let _reciboStudentId = null;
+function abrirRecibo(studentId, receitaId) {
+  const s = students.find(x => x.id === studentId);
+  if (!s) return;
+  _reciboStudentId = studentId;
+  document.querySelectorAll('#recibo-overlay').forEach(e => e.remove());
+  const pags = receitasLog.filter(r => r.studentId === studentId).sort((a, b) => new Date(b.data) - new Date(a.data)).slice(0, 12);
+  const refDe = mes => { const [y, m] = mes.split('-'); return `mensalidade de ${MONTHS_FULL[parseInt(m) - 1]}/${y}`; };
+  const sel = pags.find(r => r.id === receitaId) || pags[0];
+  const hoje = dateKey(new Date());
+  const init = sel
+    ? { valor: parseFloat(sel.valor), ref: refDe(sel.mes), data: String(sel.data).slice(0, 10) }
+    : { valor: parseFloat(s.valor || 0) || '', ref: refDe(chaveMesAno(new Date())), data: hoje };
+  window._reciboPags = pags.map(r => ({ id: r.id, valor: parseFloat(r.valor), ref: refDe(r.mes), data: String(r.data).slice(0, 10) }));
+  const opts = pags.length ? `<div class="form-label">Pagamento registrado</div>
+      <select class="form-select" id="rc-pay" onchange="preencherReciboDe(this.value)" style="margin-bottom:12px">
+        ${window._reciboPags.map(p => `<option value="${p.id}" ${sel && p.id === sel.id ? 'selected' : ''}>${p.ref} · ${fmtMoeda(p.valor)} · ${p.data.split('-').reverse().join('/')}</option>`).join('')}
+        <option value="">✏️ Outro (preencher manualmente)</option></select>` : '';
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="recibo-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:320;display:flex;align-items:flex-end;backdrop-filter:blur(4px)" onclick="if(event.target===this)this.remove()">
+      <div style="background:var(--surface);border:1px solid var(--border2);border-radius:22px 22px 0 0;padding:20px 16px calc(env(safe-area-inset-bottom,0px) + 20px);width:100%;max-height:92vh;overflow-y:auto;animation:slideUp .28s ease">
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px;margin-bottom:12px">🧾 Recibo — ${s.name.split(' ').slice(0, 2).join(' ')}</div>
+        ${opts}
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <div style="flex:1"><div class="form-label">Valor (R$)</div><input class="form-input" id="rc-valor" type="number" step="0.01" inputmode="decimal" value="${init.valor}" oninput="atualizarPreviaRecibo()"/></div>
+          <div style="flex:1"><div class="form-label">Data</div><input class="form-input" id="rc-data" type="date" value="${init.data}" oninput="atualizarPreviaRecibo()"/></div>
+        </div>
+        <div class="form-label">Referente a</div>
+        <input class="form-input" id="rc-ref" type="text" value="${init.ref}" oninput="atualizarPreviaRecibo()" style="margin-bottom:12px"/>
+        <canvas id="rc-canvas" style="width:100%;border-radius:10px;border:1px solid var(--border);background:#fff;margin-bottom:10px"></canvas>
+        <button onclick="abrirReciboCfg()" style="background:none;border:none;color:var(--text3);font-size:11.5px;cursor:pointer;margin-bottom:12px;padding:0;text-decoration:underline">✏️ Editar meus dados no recibo (nome, CREF, CPF/CNPJ, cidade)</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-primary" style="flex:1" onclick="gerarReciboImagem()">🖼️ Gerar imagem</button>
+          <button class="btn btn-outline" style="flex:1" onclick="enviarReciboWpp()">💬 Texto</button>
+        </div>
+        <button class="btn btn-ghost btn-full" style="margin-top:8px" onclick="document.getElementById('recibo-overlay').remove()">Fechar</button>
+      </div>
+    </div>`);
+  atualizarPreviaRecibo();
+}
+function preencherReciboDe(id) {
+  const p = (window._reciboPags || []).find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('rc-valor').value = p.valor;
+  document.getElementById('rc-ref').value = p.ref;
+  document.getElementById('rc-data').value = p.data;
+  atualizarPreviaRecibo();
+}
+function lerDadosRecibo(commit) {
+  const s = students.find(x => x.id === _reciboStudentId);
+  const valor = parseFloat(document.getElementById('rc-valor').value);
+  const ref = document.getElementById('rc-ref').value.trim();
+  const data = document.getElementById('rc-data').value || dateKey(new Date());
+  const numero = (valor > 0) ? reciboNumero(reciboChave(s.id, data, valor, ref), commit) : '';
+  return { aluno: s.name, valor, ref, data, numero, cfg: reciboCfg() };
+}
+function atualizarPreviaRecibo() {
+  const c = document.getElementById('rc-canvas');
+  if (!c) return;
+  desenharRecibo(c, lerDadosRecibo(false));
+}
+function desenharRecibo(canvas, d) {
+  const W = 1080, H = 1350;
+  canvas.width = W; canvas.height = H;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#1b2a41'; g.lineWidth = 4; g.strokeRect(36, 36, W - 72, H - 72);
+  g.strokeStyle = '#c9d2e0'; g.lineWidth = 1.5; g.strokeRect(52, 52, W - 104, H - 104);
+  const F = '"DM Sans", Helvetica, Arial, sans-serif';
+  g.textAlign = 'center'; g.fillStyle = '#1b2a41';
+  g.font = `800 76px ${F}`; g.fillText('RECIBO', W / 2, 170);
+  g.font = `500 30px ${F}`; g.fillStyle = '#6b7690';
+  g.fillText(d.numero ? `Nº ${String(d.numero).padStart(4, '0')}` : 'Nº ----', W / 2, 220);
+  // valor
+  g.fillStyle = '#eef3fb'; g.fillRect(250, 262, W - 500, 120);
+  g.fillStyle = '#1b2a41'; g.font = `800 62px ${F}`;
+  g.fillText(d.valor > 0 ? fmtMoeda(d.valor) : 'R$ 0,00', W / 2, 342);
+  // texto
+  const ext = d.valor > 0 ? valorPorExtenso(d.valor) : '';
+  const texto = `Recebi de ${d.aluno} a quantia de ${d.valor > 0 ? fmtMoeda(d.valor) : 'R$ 0,00'}${ext ? ' (' + ext + ')' : ''}, referente a ${d.ref || 'serviços prestados'}.`.replace(/R\$ /g, 'R$\u00A0');
+  g.textAlign = 'left'; g.fillStyle = '#222b3d'; g.font = `400 38px ${F}`;
+  let y = 480;
+  const quebrar = t => {
+    const linhas = []; let atual = '';
+    t.split(' ').forEach(w => { const teste = atual ? atual + ' ' + w : w; if (g.measureText(teste).width > W - 220 && atual) { linhas.push(atual); atual = w; } else atual = teste; });
+    if (atual) linhas.push(atual); return linhas;
+  };
+  quebrar(texto).forEach(l => { g.fillText(l, 110, y); y += 62; });
+  y += 20;
+  g.fillStyle = '#6b7690'; g.font = `400 32px ${F}`;
+  quebrar(`Serviço prestado: ${d.cfg.servico}.`).forEach(l => { g.fillText(l, 110, y); y += 52; });
+  // local e data
+  g.fillStyle = '#222b3d'; g.font = `400 34px ${F}`; g.textAlign = 'center';
+  g.fillText(`${d.cfg.cidade}, ${dataPorExtenso(d.data)}.`, W / 2, 1000);
+  // assinatura
+  g.strokeStyle = '#1b2a41'; g.lineWidth = 2; g.beginPath(); g.moveTo(300, 1120); g.lineTo(W - 300, 1120); g.stroke();
+  g.fillStyle = '#1b2a41'; g.font = `700 36px ${F}`; g.fillText(d.cfg.nome, W / 2, 1170);
+  g.fillStyle = '#6b7690'; g.font = `400 28px ${F}`;
+  g.fillText('Personal Trainer' + (d.cfg.cref ? ' · ' + d.cfg.cref : ''), W / 2, 1212);
+  if (d.cfg.doc) g.fillText(d.cfg.doc, W / 2, 1250);
+}
+async function gerarReciboImagem() {
+  const d = lerDadosRecibo(true);
+  if (!(d.valor > 0)) { toast('⚠️ Informe o valor'); return; }
+  const c = document.createElement('canvas');
+  desenharRecibo(c, d);
+  const nome = `recibo-${d.aluno.split(' ')[0].toLowerCase()}-${d.data}.png`;
+  c.toBlob(async blob => {
+    const file = new File([blob], nome, { type: 'image/png' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Recibo' }); atualizarPreviaRecibo(); return; }
+    } catch(e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = nome;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('🧾 Recibo salvo como imagem!');
+    atualizarPreviaRecibo();
+  }, 'image/png');
+}
+function enviarReciboWpp() {
+  const d = lerDadosRecibo(true);
+  if (!(d.valor > 0)) { toast('⚠️ Informe o valor'); return; }
+  const msg = `🧾 *RECIBO Nº ${String(d.numero).padStart(4, '0')}*\n\nRecebi de *${d.aluno}* a quantia de *${fmtMoeda(d.valor)}* (${valorPorExtenso(d.valor)}), referente a ${d.ref || 'serviços prestados'}.\n\n${d.cfg.cidade}, ${dataPorExtenso(d.data)}.\n\n${d.cfg.nome}\nPersonal Trainer${d.cfg.cref ? ' · ' + d.cfg.cref : ''}${d.cfg.doc ? '\n' + d.cfg.doc : ''}`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  atualizarPreviaRecibo();
+}
+function abrirReciboCfg() {
+  const c = reciboCfg();
+  document.querySelectorAll('#recibo-cfg-overlay').forEach(e => e.remove());
+  const campo = (id, rot, val, ph) => `<div class="form-label">${rot}</div><input class="form-input" id="${id}" type="text" value="${String(val).replace(/"/g, '&quot;')}" placeholder="${ph}" style="margin-bottom:12px"/>`;
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="recibo-cfg-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:330;display:flex;align-items:flex-end;backdrop-filter:blur(4px)" onclick="if(event.target===this)this.remove()">
+      <div style="background:var(--surface);border:1px solid var(--border2);border-radius:22px 22px 0 0;padding:20px 16px calc(env(safe-area-inset-bottom,0px) + 20px);width:100%;max-height:90vh;overflow-y:auto;animation:slideUp .28s ease">
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px;margin-bottom:12px">✏️ Meus dados no recibo</div>
+        ${campo('rcc-nome', 'Nome', c.nome, 'Seu nome')}
+        ${campo('rcc-cref', 'CREF', c.cref, 'CREF 000000-G/CE')}
+        ${campo('rcc-doc', 'CPF ou CNPJ (opcional)', c.doc, 'CPF: 000.000.000-00')}
+        ${campo('rcc-cidade', 'Cidade', c.cidade, 'Fortaleza - CE')}
+        ${campo('rcc-servico', 'Serviço', c.servico, 'acompanhamento de treinamento personalizado')}
+        <div class="btn-row"><button class="btn btn-ghost" onclick="document.getElementById('recibo-cfg-overlay').remove()">Cancelar</button>
+        <button class="btn btn-primary" style="flex:1" onclick="salvarReciboCfg()">Salvar</button></div>
+      </div>
+    </div>`);
+}
+function salvarReciboCfg() {
+  const v = id => document.getElementById(id).value.trim();
+  localStorage.setItem('fp_recibo_cfg', JSON.stringify({ nome: v('rcc-nome'), cref: v('rcc-cref'), doc: v('rcc-doc'), cidade: v('rcc-cidade'), servico: v('rcc-servico') }));
+  document.getElementById('recibo-cfg-overlay')?.remove();
+  atualizarPreviaRecibo();
+  toast('✅ Dados salvos!');
+}
+
 // ══════════════════════════════════════════
 // FINANÇAS — extrato mês a mês
 // ══════════════════════════════════════════
@@ -4429,6 +4631,7 @@ function renderMensalidade() {
       ${countdownHtml}
       <div style="display:flex;gap:8px">
         ${isPend ? `<button class="btn btn-sm btn-outline" style="flex:1" onclick="markPaid('${s.id}')">✅ Marcar pago</button>` : `<button class="btn btn-sm btn-ghost" style="flex:1" onclick="markPending('${s.id}')">❌ Marcar pendente</button>`}
+      <button class="btn btn-sm btn-ghost" onclick="abrirRecibo('${s.id}')">🧾 Recibo</button>
       </div>
     </div>`;
   }).join('');
@@ -6997,6 +7200,7 @@ function abrirDetalheMes(key, label) {
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
           <div style="font-weight:700;font-size:13.5px;color:var(--accent)">${fmtMoeda(parseFloat(r.valor||0))}</div>
+          <button onclick="closeDetalheMes();abrirRecibo('${r.studentId}','${r.id}')" title="Gerar recibo" style="background:none;border:none;color:var(--text3);font-size:15px;cursor:pointer;padding:2px">🧾</button>
           <button onclick="excluirReceita('${r.id}','${key}','${label}')" style="background:none;border:none;color:var(--text3);font-size:15px;cursor:pointer;padding:2px">🗑️</button>
         </div>
       </div>`).join('');

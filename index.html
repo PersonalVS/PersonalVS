@@ -1345,6 +1345,10 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
       <div id="reajuste-alert-home" style="display:none"></div>
       <div id="resumo-dia-home" style="display:none"></div>
       <div class="stats-row" id="stats-row"></div>
+      <div style="display:flex;gap:8px;margin:12px 0 14px">
+        <button class="btn btn-outline" style="flex:1" onclick="abrirCalculadoras()">🧮 Calculadoras</button>
+        <button class="btn btn-outline" style="flex:1" onclick="abrirCronometro()">⏱️ Cronômetro</button>
+      </div>
       <div class="search-wrap">
         <span class="sicon">🔍</span>
         <input class="search-input" placeholder="Buscar aluno..." id="search-input" oninput="renderStudentList()"/>
@@ -4608,6 +4612,8 @@ const BUSCA_TELAS = [
   { i: '🛡️', t: 'Backup de dados', k: 'backup dados restaurar exportar', a: "showNav('fases')" },
   { i: '🗒️', t: 'Planejamento', k: 'planos metas planejamento tarefas', a: "showNav('planejamento')" },
   { i: '☁️', t: 'Nuvem / sincronização', k: 'nuvem sincronizar conta supabase', a: "showNav('supabase')" },
+  { i: '🧮', t: 'Calculadoras de treino', k: 'calculadora 1rm carga frequencia cardiaca karvonen gasto energetico cintura quadril', a: "abrirCalculadoras()" },
+  { i: '⏱️', t: 'Cronômetro de intervalos', k: 'cronometro timer descanso tabata emom intervalo hiit', a: "abrirCronometro()" },
   { i: '📚', t: 'Artigos científicos', k: 'artigos cientificos pubmed estudos pesquisa ciencia', a: "showNav('artigos')" },
 ];
 function abrirBusca() {
@@ -4712,6 +4718,7 @@ function artCard(a, salvo) {
     <div id="abs-${a.pmid}" style="display:none;font-size:12.5px;line-height:1.55;color:var(--text2);margin-bottom:10px;white-space:pre-wrap"></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
       <button class="btn btn-sm btn-outline" onclick="toggleAbstract('${a.pmid}')">📄 Resumo</button>
+      <button class="btn btn-sm btn-outline" onclick="traduzirArtigo('${a.pmid}')">🌐 Traduzir</button>
       <button class="btn btn-sm ${salvo ? 'btn-primary' : 'btn-ghost'}" onclick="toggleFavArtigo('${a.pmid}')">${salvo ? '⭐ Salvo' : '☆ Salvar'}</button>
       <a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/${a.pmid}/" style="text-decoration:none">🔗 PubMed</a>
       ${a.doi ? `<a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" href="https://doi.org/${_esc(a.doi)}" style="text-decoration:none">DOI</a>` : ''}
@@ -4749,21 +4756,247 @@ function copiarCitacao(pmid) {
   const txt = `${a.authors.join(', ')}. ${a.title}. ${a.journal}. ${a.year}. PMID: ${a.pmid}${a.doi ? '. doi:' + a.doi : ''}`;
   (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('📋 Citação copiada!')).catch(() => toast('⚠️ Não consegui copiar'));
 }
+async function obterResumo(pmid) {
+  if (_art.abs[pmid]) return _art.abs[pmid];
+  const xml = await (await fetch(`${EUTILS}/efetch.fcgi?db=pubmed&retmode=xml&id=${pmid}`)).text();
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  const partes = Array.from(doc.querySelectorAll('Abstract AbstractText')).map(n => { const l = n.getAttribute('Label'); return (l ? l + ': ' : '') + n.textContent; });
+  _art.abs[pmid] = partes.join('\n\n') || '';
+  return _art.abs[pmid];
+}
 async function toggleAbstract(pmid) {
   const el = document.getElementById('abs-' + pmid);
   if (!el) return;
   if (el.style.display === 'block') { el.style.display = 'none'; return; }
   el.style.display = 'block';
-  if (_art.abs[pmid]) { el.textContent = _art.abs[pmid]; return; }
   el.textContent = '⏳ Carregando resumo...';
   try {
-    const xml = await (await fetch(`${EUTILS}/efetch.fcgi?db=pubmed&retmode=xml&id=${pmid}`)).text();
-    const doc = new DOMParser().parseFromString(xml, 'text/xml');
-    const partes = Array.from(doc.querySelectorAll('Abstract AbstractText')).map(n => { const l = n.getAttribute('Label'); return (l ? l + ': ' : '') + n.textContent; });
-    _art.abs[pmid] = partes.join('\n\n') || 'Este artigo não tem resumo disponível no PubMed.';
-  } catch(e) { _art.abs[pmid] = ''; el.textContent = 'Não consegui carregar o resumo agora.'; return; }
-  el.textContent = _art.abs[pmid];
+    el.textContent = (await obterResumo(pmid)) || 'Este artigo não tem resumo disponível no PubMed.';
+  } catch(e) { el.textContent = 'Não consegui carregar o resumo agora.'; }
 }
+// Abre o Google Tradutor (inglês → português) com título + resumo já colados.
+async function traduzirArtigo(pmid) {
+  const a = _artPorId(pmid);
+  if (!a) return;
+  const w = window.open('', '_blank');   // abre já, para o celular não bloquear
+  try {
+    toast('🌐 Preparando tradução...');
+    const resumo = await obterResumo(pmid);
+    let texto = a.title + '\n\n' + (resumo || '(Este artigo não tem resumo disponível no PubMed.)');
+    if (texto.length > 4500) texto = texto.slice(0, 4500) + '…';
+    const url = 'https://translate.google.com/?sl=en&tl=pt&op=translate&text=' + encodeURIComponent(texto);
+    if (w) w.location.href = url; else window.location.href = url;
+  } catch(e) {
+    if (w) w.close();
+    toast('⚠️ Não consegui carregar o resumo para traduzir');
+  }
+}
+
+
+// ══════════════════════════════════════════
+// CALCULADORAS DE TREINO
+// ══════════════════════════════════════════
+function idadeAluno(s) {
+  if (!s) return '';
+  if (s.birthDate) { const b = new Date(s.birthDate + 'T00:00:00'), h = new Date(); let a = h.getFullYear() - b.getFullYear(); if (h < new Date(h.getFullYear(), b.getMonth(), b.getDate())) a--; if (a > 0 && a < 120) return a; }
+  return parseInt(s.age) || '';
+}
+let _calc = { tab: 'rm', sid: '', v: {} };
+function abrirCalculadoras(studentId) {
+  _calc = { tab: 'rm', sid: studentId || '', v: {} };
+  document.querySelectorAll('#calc-overlay').forEach(e => e.remove());
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="calc-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:410;display:flex;align-items:flex-end;backdrop-filter:blur(4px)" onclick="if(event.target===this)this.remove()">
+      <div style="background:var(--surface);border:1px solid var(--border2);border-radius:22px 22px 0 0;padding:20px 16px calc(env(safe-area-inset-bottom,0px) + 20px);width:100%;max-height:92vh;overflow-y:auto;animation:slideUp .28s ease">
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px;margin-bottom:10px">🧮 Calculadoras</div>
+        <div class="form-label">Aluno (preenche idade, peso e altura)</div>
+        <select class="form-select" id="calc-aluno" onchange="_calc.sid=this.value;_calc.v={};renderCalc()" style="margin-bottom:10px"><option value="">— nenhum —</option>${students.map(s => `<option value="${s.id}" ${s.id === _calc.sid ? 'selected' : ''}>${_esc(s.name)}</option>`).join('')}</select>
+        <div class="hr-chips" id="calc-tabs"></div>
+        <div id="calc-body"></div>
+        <button class="btn btn-ghost btn-full" style="margin-top:12px" onclick="document.getElementById('calc-overlay').remove()">Fechar</button>
+      </div>
+    </div>`);
+  renderCalc();
+}
+function calcSet(id, val) { _calc.v[id] = val; calcRecalc(); }
+function calcVal(id, fallback) { return _calc.v[id] !== undefined ? _calc.v[id] : (fallback !== undefined ? fallback : ''); }
+function calcCampo(id, rot, fallback, step) {
+  return `<div style="flex:1;min-width:90px"><div class="form-label">${rot}</div><input class="form-input" type="number" inputmode="decimal" step="${step || 'any'}" value="${calcVal(id, fallback)}" oninput="calcSet('${id}',this.value)" style="margin-bottom:10px"/></div>`;
+}
+function renderCalc() {
+  const tabs = [['rm', '🏋️ 1RM'], ['fc', '❤️ FC'], ['en', '🔥 Gasto'], ['rcq', '📏 Cintura/Quadril']];
+  document.getElementById('calc-tabs').innerHTML = tabs.map(([k, t]) => `<button class="hr-chip ${_calc.tab === k ? 'on' : ''}" onclick="_calc.tab='${k}';renderCalc()">${t}</button>`).join('');
+  const s = students.find(x => x.id === _calc.sid);
+  const idade = idadeAluno(s), peso = s ? parseFloat(s.weight) || '' : '', alt = s ? parseFloat(s.height) || '' : '', sexo = s ? s.sex || '' : '';
+  const sexSel = `<div style="flex:1;min-width:90px"><div class="form-label">Sexo</div><select class="form-select" onchange="calcSet('sexo',this.value)" style="margin-bottom:10px"><option value="">—</option><option value="M" ${calcVal('sexo', sexo) === 'M' ? 'selected' : ''}>Masculino</option><option value="F" ${calcVal('sexo', sexo) === 'F' ? 'selected' : ''}>Feminino</option></select></div>`;
+  let h = '';
+  if (_calc.tab === 'rm') h = `<div style="display:flex;gap:8px">${calcCampo('rm_carga', 'Carga (kg)', '')}${calcCampo('rm_reps', 'Repetições', '', 1)}</div><div style="font-size:11px;color:var(--text3);margin-bottom:8px">Use uma série até perto da falha. Quanto menos repetições (até 10), mais preciso.</div>`;
+  if (_calc.tab === 'fc') h = `<div style="display:flex;gap:8px">${calcCampo('fc_idade', 'Idade', idade, 1)}${calcCampo('fc_rep', 'FC repouso (bpm)', '', 1)}</div>
+    <div class="form-label">Fórmula da FC máxima</div><select class="form-select" onchange="calcSet('fc_met',this.value)" style="margin-bottom:10px"><option value="tanaka" ${calcVal('fc_met') !== 'fox' ? 'selected' : ''}>Tanaka: 208 − 0,7 × idade (melhor para adultos e idosos)</option><option value="fox" ${calcVal('fc_met') === 'fox' ? 'selected' : ''}>Clássica: 220 − idade</option></select>`;
+  if (_calc.tab === 'en') h = `<div style="display:flex;gap:8px">${calcCampo('en_peso', 'Peso (kg)', peso)}${calcCampo('en_alt', 'Altura (cm)', alt)}</div><div style="display:flex;gap:8px">${calcCampo('en_idade', 'Idade', idade, 1)}${sexSel}</div>
+    <div class="form-label">Nível de atividade</div><select class="form-select" onchange="calcSet('en_fat',this.value)" style="margin-bottom:10px">${[['1.2', 'Sedentário'], ['1.375', 'Leve (1–3 treinos/sem)'], ['1.55', 'Moderado (3–5 treinos/sem)'], ['1.725', 'Intenso (6–7 treinos/sem)']].map(([v, t]) => `<option value="${v}" ${calcVal('en_fat', '1.375') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  if (_calc.tab === 'rcq') h = `<div style="display:flex;gap:8px">${calcCampo('rq_cint', 'Cintura (cm)', '')}${calcCampo('rq_quad', 'Quadril (cm)', '')}</div><div style="display:flex;gap:8px">${sexSel}<div style="flex:1"></div></div>`;
+  document.getElementById('calc-body').innerHTML = h + `<div id="calc-res" style="background:var(--card);border:1px solid var(--border);border-radius:13px;padding:12px 14px;margin-top:4px;font-size:13px;line-height:1.6"></div><div id="calc-save"></div><div id="calc-hist"></div>`;
+  calcRecalc();
+}
+let _calcUltimo = null;
+function calcRecalc() {
+  const res = document.getElementById('calc-res');
+  if (!res) return;
+  const s = students.find(x => x.id === _calc.sid);
+  const n = id => parseFloat(calcVal(id));
+  const idade = idadeAluno(s), peso = s ? parseFloat(s.weight) || '' : '', alt = s ? parseFloat(s.height) || '' : '', sexo = s ? s.sex || '' : '';
+  const r1 = x => Math.round(x * 10) / 10;
+  let html = '<span style="color:var(--text3)">Preencha os campos acima.</span>', resumo = null;
+  if (_calc.tab === 'rm') {
+    const w = n('rm_carga'), r = n('rm_reps');
+    if (w > 0 && r >= 1 && r <= 30) {
+      const ep = w * (1 + r / 30), br = r < 37 ? w * 36 / (37 - r) : ep, rm = r === 1 ? w : (ep + br) / 2;
+      const linhas = [[95, '≈2'], [90, '≈4'], [85, '≈6'], [80, '≈8'], [75, '≈10'], [70, '≈12'], [65, '≈15'], [60, '≈20']];
+      html = `<div style="font-size:11px;color:var(--text3)">1RM estimado</div><div style="font-family:'Syne',sans-serif;font-weight:800;font-size:24px;color:var(--accent)">${r1(rm)} kg</div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Epley ${r1(ep)} kg · Brzycki ${r1(br)} kg${r > 10 ? ' · acima de 10 reps a estimativa perde precisão' : ''}</div>
+        <table class="mes-table"><thead><tr><th>% do 1RM</th><th>Carga</th><th>Reps</th></tr></thead><tbody>${linhas.map(([p, rp]) => `<tr><td>${p}%</td><td>${r1(Math.round(rm * p / 100 * 2) / 2)} kg</td><td>${rp}</td></tr>`).join('')}</tbody></table>`;
+      resumo = `1RM estimado: ${r1(rm)} kg (${w} kg × ${r} reps)`;
+    }
+  }
+  if (_calc.tab === 'fc') {
+    const a = n('fc_idade') || idade, rep = n('fc_rep');
+    if (a > 0 && rep > 20) {
+      const fmax = calcVal('fc_met') === 'fox' ? 220 - a : 208 - 0.7 * a, fcr = fmax - rep;
+      const z = [['Z1', 'Recuperação', 50, 60], ['Z2', 'Aeróbica leve (base)', 60, 70], ['Z3', 'Aeróbica moderada', 70, 80], ['Z4', 'Limiar / forte', 80, 90], ['Z5', 'Máxima', 90, 100]];
+      html = `<div style="font-size:11px;color:var(--text3)">FC máxima estimada</div><div style="font-family:'Syne',sans-serif;font-weight:800;font-size:24px;color:var(--accent)">${Math.round(fmax)} bpm</div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Reserva de FC: ${Math.round(fcr)} bpm (método de Karvonen)</div>
+        <table class="mes-table"><thead><tr><th>Zona</th><th>Faixa</th></tr></thead><tbody>${z.map(([k, t, p1, p2]) => `<tr><td style="text-align:left">${k} · ${t}</td><td>${Math.round(rep + fcr * p1 / 100)}–${Math.round(rep + fcr * p2 / 100)} bpm</td></tr>`).join('')}</tbody></table>
+        <div style="font-size:11px;color:var(--text3);margin-top:8px">É uma estimativa. Não vale para quem usa betabloqueador ou tem cardiopatia: nesses casos siga a orientação médica.</div>`;
+      resumo = `FC máx ${Math.round(fmax)} bpm, repouso ${rep}; Zona 2: ${Math.round(rep + fcr * .6)}–${Math.round(rep + fcr * .7)} bpm`;
+    }
+  }
+  if (_calc.tab === 'en') {
+    const w = n('en_peso') || peso, h = n('en_alt') || alt, a = n('en_idade') || idade, sx = calcVal('sexo', sexo), f = parseFloat(calcVal('en_fat', '1.375'));
+    if (w > 0 && h > 0 && a > 0 && sx) {
+      const tmb = 10 * w + 6.25 * h - 5 * a + (sx === 'M' ? 5 : -161), tot = tmb * f;
+      html = `<div style="font-size:11px;color:var(--text3)">Gasto de repouso (Mifflin-St Jeor)</div><div style="font-family:'Syne',sans-serif;font-weight:800;font-size:22px;color:var(--accent)">${Math.round(tmb)} kcal/dia</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:8px">Gasto total estimado com a atividade</div><div style="font-family:'Syne',sans-serif;font-weight:800;font-size:22px">${Math.round(tot)} kcal/dia</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:8px">Valor de referência. Orientação alimentar individual é com nutricionista.</div>`;
+      resumo = `Gasto de repouso ${Math.round(tmb)} kcal; total estimado ${Math.round(tot)} kcal/dia`;
+    }
+  }
+  if (_calc.tab === 'rcq') {
+    const c = n('rq_cint'), q = n('rq_quad'), sx = calcVal('sexo', sexo);
+    if (c > 0 && q > 0 && sx) {
+      const rcq = c / q, lim = sx === 'M' ? 0.90 : 0.85, alto = rcq >= lim;
+      const lc = sx === 'M' ? [94, 102] : [80, 88], rc = c >= lc[1] ? 'risco muito aumentado' : c >= lc[0] ? 'risco aumentado' : 'sem risco aumentado';
+      html = `<div style="font-size:11px;color:var(--text3)">Relação cintura-quadril</div><div style="font-family:'Syne',sans-serif;font-weight:800;font-size:24px;color:${alto ? 'var(--red)' : 'var(--accent)'}">${rcq.toFixed(2)}</div>
+        <div style="margin-top:6px">${alto ? '⚠️ Acima do limite' : '✅ Dentro do limite'} (OMS: ${sx === 'M' ? '0,90 homens' : '0,85 mulheres'})</div>
+        <div style="margin-top:4px">Circunferência da cintura: ${c} cm → ${rc} para doença metabólica.</div>`;
+      resumo = `Cintura ${c} cm, quadril ${q} cm, RCQ ${rcq.toFixed(2)} (${alto ? 'acima' : 'dentro'} do limite)`;
+    }
+  }
+  res.innerHTML = html;
+  _calcUltimo = resumo ? { tipo: { rm: '1RM', fc: 'Zonas de FC', en: 'Gasto energético', rcq: 'Cintura/Quadril' }[_calc.tab], resumo } : null;
+  const sv = document.getElementById('calc-save');
+  if (sv) sv.innerHTML = (resumo && s) ? `<button class="btn btn-outline btn-full btn-sm" style="margin-top:10px" onclick="salvarCalculo()">💾 Salvar na ficha de ${_esc(s.name.split(' ')[0])}</button>` : '';
+  const hs = document.getElementById('calc-hist');
+  if (hs) hs.innerHTML = (s && (s.calculos || []).length) ? `<div style="font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin:14px 0 6px">Salvos na ficha</div>` + s.calculos.slice(-5).reverse().map(c => `<div style="font-size:12px;padding:6px 0;border-bottom:1px solid var(--border)"><b>${_esc(c.tipo)}</b> · ${new Date(c.date).toLocaleDateString('pt-BR')}<div style="color:var(--text2)">${_esc(c.resumo)}</div></div>`).join('') : '';
+}
+function salvarCalculo() {
+  const s = students.find(x => x.id === _calc.sid);
+  if (!s || !_calcUltimo) return;
+  s.calculos = (s.calculos || []).concat([{ date: new Date().toISOString(), tipo: _calcUltimo.tipo, resumo: _calcUltimo.resumo }]);
+  save(); toast('💾 Salvo na ficha!'); calcRecalc();
+}
+
+// ══════════════════════════════════════════
+// CRONÔMETRO DE INTERVALOS
+// ══════════════════════════════════════════
+let _cr = { modo: 'descanso', fases: [], i: 0, fim: 0, resta: 0, rodando: false, timer: null, wake: null, ctx: null, ultimoBip: -1, cfg: { descanso: 60, w: 20, r: 10, rounds: 8, emomMin: 10, emomSeg: 60 } };
+function crBip(freq, dur) {
+  try {
+    if (!_cr.ctx) _cr.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = _cr.ctx.createOscillator(), g = _cr.ctx.createGain();
+    o.frequency.value = freq; g.gain.value = 0.25; o.connect(g); g.connect(_cr.ctx.destination);
+    o.start(); o.stop(_cr.ctx.currentTime + dur);
+  } catch(e) {}
+}
+function crVibrar(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch(e) {} }
+function crMontarFases() {
+  const c = _cr.cfg, f = [];
+  if (_cr.modo === 'descanso') f.push({ n: 'Descanso', s: c.descanso, t: 'rest' });
+  if (_cr.modo === 'tabata') for (let i = 1; i <= c.rounds; i++) { f.push({ n: `Trabalho ${i}/${c.rounds}`, s: c.w, t: 'work' }); if (c.r > 0 && i < c.rounds) f.push({ n: `Descanso ${i}/${c.rounds}`, s: c.r, t: 'rest' }); }
+  if (_cr.modo === 'emom') for (let i = 1; i <= c.emomMin; i++) f.push({ n: `Minuto ${i}/${c.emomMin}`, s: c.emomSeg, t: 'work' });
+  return f.filter(x => x.s > 0);
+}
+function abrirCronometro() {
+  document.querySelectorAll('#cr-overlay').forEach(e => e.remove());
+  crParar(true);
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="cr-overlay" style="position:fixed;inset:0;background:var(--bg);z-index:420;display:flex;flex-direction:column;padding:calc(var(--safe-top,0px) + 14px) 16px calc(env(safe-area-inset-bottom,0px) + 16px)">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px">⏱️ Cronômetro</div><button class="btn btn-ghost" onclick="fecharCronometro()" style="padding:8px 12px">✕</button></div>
+      <div class="hr-chips" id="cr-modos"></div>
+      <div id="cr-cfg" style="margin-bottom:10px"></div>
+      <div id="cr-tela" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center"></div>
+      <div style="display:flex;gap:10px"><button class="btn btn-primary" id="cr-go" style="flex:2;padding:16px;font-size:16px" onclick="crToggle()">▶ Iniciar</button><button class="btn btn-ghost" style="flex:1" onclick="crParar(false)">↺ Zerar</button></div>
+    </div>`);
+  renderCrConfig(); crAtualizarTela();
+}
+function renderCrConfig() {
+  const m = _cr.modo, c = _cr.cfg;
+  document.getElementById('cr-modos').innerHTML = [['descanso', '⏸ Descanso'], ['tabata', '🔥 Tabata / HIIT'], ['emom', '⏱ EMOM']].map(([k, t]) => `<button class="hr-chip ${m === k ? 'on' : ''}" onclick="crModo('${k}')">${t}</button>`).join('');
+  const chip = (txt, js) => `<button class="hr-chip" style="padding:6px 10px;font-size:12px" onclick="${js}">${txt}</button>`;
+  const campo = (rot, k, min) => `<div style="flex:1"><div class="form-label">${rot}</div><input class="form-input" type="number" inputmode="numeric" min="${min}" value="${c[k]}" oninput="crCfg('${k}',this.value)" style="margin:0"/></div>`;
+  let h = '';
+  if (m === 'descanso') h = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${[30, 45, 60, 90, 120, 180].map(x => chip(x + 's', `crCfgSet('descanso',${x})`)).join('')}</div><div style="display:flex;gap:8px">${campo('Segundos', 'descanso', 5)}</div>`;
+  if (m === 'tabata') h = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${chip('Tabata 20/10 ×8', 'crPreset(20,10,8)')}${chip('HIIT 40/20 ×10', 'crPreset(40,20,10)')}${chip('45/15 ×8', 'crPreset(45,15,8)')}</div><div style="display:flex;gap:8px">${campo('Trabalho (s)', 'w', 5)}${campo('Descanso (s)', 'r', 0)}${campo('Rounds', 'rounds', 1)}</div>`;
+  if (m === 'emom') h = `<div style="display:flex;gap:8px">${campo('Minutos (rounds)', 'emomMin', 1)}${campo('A cada (seg)', 'emomSeg', 10)}</div><div style="font-size:11px;color:var(--text3);margin-top:6px">A cada intervalo começa um novo round: faça os exercícios e descanse o que sobrar.</div>`;
+  document.getElementById('cr-cfg').innerHTML = h;
+}
+function crModo(m) { crParar(true); _cr.modo = m; renderCrConfig(); crAtualizarTela(); }
+function crCfg(k, v) { _cr.cfg[k] = Math.max(0, parseInt(v) || 0); if (!_cr.rodando) { _cr.fases = []; _cr.i = 0; _cr.resta = 0; crAtualizarTela(); } }
+function crCfgSet(k, v) { _cr.cfg[k] = v; renderCrConfig(); crParar(true); crAtualizarTela(); }
+function crPreset(w, r, n) { Object.assign(_cr.cfg, { w, r, rounds: n }); renderCrConfig(); crParar(true); crAtualizarTela(); }
+function crAtualizarTela(msg) {
+  const el = document.getElementById('cr-tela');
+  if (!el) return;
+  const f = _cr.fases.length ? _cr.fases : crMontarFases();
+  const fase = f[_cr.i];
+  let seg = _cr.rodando ? Math.max(0, Math.ceil((_cr.fim - Date.now()) / 1000)) : (_cr.resta ? Math.ceil(_cr.resta / 1000) : (fase ? fase.s : 0));
+  const cor = msg ? 'var(--accent)' : (fase && fase.t === 'work' ? 'var(--accent)' : 'var(--orange)');
+  const mm = String(Math.floor(seg / 60)).padStart(2, '0'), ss = String(seg % 60).padStart(2, '0');
+  const total = f.reduce((a, x) => a + x.s, 0);
+  el.innerHTML = `<div style="font-size:15px;font-weight:700;color:${cor};letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">${msg || (fase ? fase.n : '—')}</div>
+    <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:96px;line-height:1;color:${cor}">${msg ? '✅' : mm + ':' + ss}</div>
+    <div style="font-size:12px;color:var(--text3);margin-top:12px">${f.length > 1 ? 'Fase ' + Math.min(_cr.i + 1, f.length) + ' de ' + f.length + ' · ' : ''}Duração total ${Math.floor(total / 60)}min ${total % 60}s</div>`;
+}
+async function crToggle() {
+  const btn = document.getElementById('cr-go');
+  if (_cr.rodando) { _cr.resta = Math.max(0, _cr.fim - Date.now()); _cr.rodando = false; clearInterval(_cr.timer); btn.textContent = '▶ Continuar'; crAtualizarTela(); return; }
+  if (!_cr.fases.length || _cr.i >= _cr.fases.length) { _cr.fases = crMontarFases(); _cr.i = 0; _cr.resta = 0; }
+  if (!_cr.fases.length) { toast('⚠️ Configure o tempo'); return; }
+  crBip(660, 0.12);
+  try { if (navigator.wakeLock && !_cr.wake) _cr.wake = await navigator.wakeLock.request('screen'); } catch(e) {}
+  _cr.fim = Date.now() + (_cr.resta || _cr.fases[_cr.i].s * 1000); _cr.resta = 0; _cr.rodando = true; _cr.ultimoBip = -1;
+  btn.textContent = '⏸ Pausar';
+  clearInterval(_cr.timer); _cr.timer = setInterval(crTick, 200);
+  crAtualizarTela();
+}
+function crTick() {
+  const restoMs = _cr.fim - Date.now(), seg = Math.ceil(restoMs / 1000);
+  if (seg <= 3 && seg > 0 && seg !== _cr.ultimoBip) { _cr.ultimoBip = seg; crBip(880, 0.1); }
+  if (restoMs <= 0) {
+    _cr.i++;
+    if (_cr.i >= _cr.fases.length) { clearInterval(_cr.timer); _cr.rodando = false; crBip(1000, 0.5); crVibrar([300, 100, 300, 100, 300]); crAtualizarTela('Concluído!'); const b = document.getElementById('cr-go'); if (b) b.textContent = '▶ Iniciar de novo'; crLiberarTela(); return; }
+    crBip(1000, 0.35); crVibrar(250);
+    _cr.fim = Date.now() + _cr.fases[_cr.i].s * 1000; _cr.ultimoBip = -1;
+  }
+  crAtualizarTela();
+}
+function crLiberarTela() { try { if (_cr.wake) { _cr.wake.release(); } } catch(e) {} _cr.wake = null; }
+function crParar(silencioso) {
+  clearInterval(_cr.timer); _cr.rodando = false; _cr.fases = []; _cr.i = 0; _cr.resta = 0; crLiberarTela();
+  const b = document.getElementById('cr-go'); if (b) b.textContent = '▶ Iniciar';
+  if (!silencioso) crAtualizarTela();
+}
+function fecharCronometro() { crParar(true); document.querySelectorAll('#cr-overlay').forEach(e => e.remove()); }
 
 // ══════════════════════════════════════════
 // FINANÇAS — extrato mês a mês

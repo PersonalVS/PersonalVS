@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<script>if(location.hash.indexOf('#treino=')===0)document.documentElement.classList.add('aluno-mode');</script>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
 <meta name="theme-color" content="#ffffff"/>
@@ -56,7 +57,7 @@ const APP_VERSION = '2026.08.08-receitas-detalhe';
 const SYNC_KEYS = new Set([
   'fp_attendance', 'fp_schedule', 'fp_notas_rapidas', 'fp_aulas_repor',
   'fp_falta_motivos', 'fp_lista_espera', 'fp_horario_trabalho',
-  'fp_mvp_fases', 'fp_dash_hist', 'fp_receitas_log', 'fp_extratos', 'fp_recibo_cfg', 'fp_recibos', 'fp_pix_cfg', 'fp_artigos_fav',
+  'fp_mvp_fases', 'fp_dash_hist', 'fp_receitas_log', 'fp_extratos', 'fp_recibo_cfg', 'fp_recibos', 'fp_pix_cfg', 'fp_artigos_fav', 'fp_ex_custom',
   'fp_cartao_contato', 'fp_contas_pagar', 'fp_planejamento',
 ]);
 
@@ -67,7 +68,7 @@ const SYNC_KEYS = new Set([
 const SYNC_DEFAULTS = {
   fp_attendance: {}, fp_schedule: {}, fp_notas_rapidas: [], fp_aulas_repor: [],
   fp_falta_motivos: {}, fp_lista_espera: [], fp_horario_trabalho: null,
-  fp_mvp_fases: {}, fp_dash_hist: {}, fp_receitas_log: [], fp_extratos: {}, fp_recibo_cfg: {}, fp_recibos: {}, fp_pix_cfg: {}, fp_artigos_fav: [],
+  fp_mvp_fases: {}, fp_dash_hist: {}, fp_receitas_log: [], fp_extratos: {}, fp_recibo_cfg: {}, fp_recibos: {}, fp_pix_cfg: {}, fp_artigos_fav: [], fp_ex_custom: [],
   fp_cartao_contato: '', fp_contas_pagar: [], fp_planejamento: [],
 };
 
@@ -1152,6 +1153,16 @@ html,body{height:100%;height:100dvh;overflow:hidden;font-family:'DM Sans',sans-s
 .week-cell .wc-icon{font-size:14px;line-height:1}
 .week-cell .wc-status{font-size:9px;font-weight:700;letter-spacing:.4px}
 
+/* MODO ALUNO + EDITOR DE TREINO */
+html.aluno-mode body>*:not(#aluno-view){display:none!important}
+.ex-fields{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.ex-fields label{font-size:9.5px;font-weight:700;color:var(--text3);letter-spacing:.6px;text-transform:uppercase;display:block;margin-bottom:4px}
+.ex-in{width:100%;box-sizing:border-box;padding:11px 6px;text-align:center;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px;font-family:inherit;outline:none}
+.ex-in:focus{border-color:var(--accent)}
+.sheet-row{display:flex;align-items:center;gap:10px;padding:12px 2px;border-bottom:1px solid var(--border)}
+.sheet-plus{width:38px;height:38px;border-radius:50%;border:none;background:var(--accent-dim);color:var(--accent);font-size:20px;font-weight:700;cursor:pointer;flex-shrink:0}
+.sheet-plus.ok{background:var(--accent);color:#fff}
+
 /* FAB HOJE */
 #fab-hoje{position:fixed;right:14px;bottom:calc(var(--safe-bottom,0px) + 82px);z-index:90;display:none;align-items:center;gap:6px;background:var(--accent);color:#fff;border:none;border-radius:24px;padding:11px 16px;font-weight:800;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer;font-family:'DM Sans',sans-serif}
 
@@ -1384,6 +1395,7 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
       <div class="card">
         <div class="card-title">Dados Pessoais</div>
         <div class="form-group"><label class="form-label">Nome completo *</label><input class="form-input" id="f-name" placeholder="Ex: João Silva"/></div>
+        <div class="form-group"><label class="form-label">WhatsApp</label><input class="form-input" id="f-whats" type="tel" inputmode="tel" placeholder="(85) 99999-9999"/></div>
         <div class="form-row">
           <div class="form-group"><label class="form-label">Peso (kg) *</label><input class="form-input" id="f-weight" type="number" placeholder="70"/></div>
           <div class="form-group"><label class="form-label">Altura (cm) *</label><input class="form-input" id="f-height" type="number" placeholder="175"/></div>
@@ -2194,7 +2206,7 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
         <option>Peito</option><option>Costas</option><option>Ombros</option>
         <option>Bíceps</option><option>Tríceps</option><option>Abdômen</option>
         <option>Pernas</option><option>Glúteos</option><option>Panturrilha</option>
-        <option>Cardio</option><option>Full Body</option>
+        <option>Cardio</option><option>Full Body</option><option>Quadríceps</option><option>Posterior</option><option>Funcional</option>
       </select>
     </div>
     <div class="form-group"><label class="form-label">Dica / Observação</label><textarea class="form-textarea" id="ex-obs" placeholder="Ex: Manter costas retas..."></textarea></div>
@@ -2556,7 +2568,7 @@ function showNav(tab) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   trackEvent('tela_' + tab);
   if (tab === 'home') { document.getElementById('nav-home').classList.add('active'); showScreen('home'); renderHome(); }
-  else if (tab === 'add') { document.getElementById('nav-home').classList.add('active'); openStudentForm(null); }
+  else if (tab === 'add') { document.getElementById('nav-home').classList.add('active'); abrirCadastroRapido(); }
   else if (tab === 'agenda') { document.getElementById('nav-agenda').classList.add('active'); showScreen('agenda'); renderAgenda(); }
   else if (tab === 'mensalidade') { document.getElementById('nav-mensalidade') && document.getElementById('nav-mensalidade').classList.add('active'); showScreen('mensalidade'); renderMensalidade(); }
   else if (tab === 'dashboard') { document.getElementById('nav-dashboard').classList.add('active'); showScreen('dashboard'); }
@@ -2827,6 +2839,7 @@ function openStudentForm(id) {
 
   ['name','weight','height','age','goal','obs','birthDate','goalDeadline','cycleStartDate'].forEach(k => { document.getElementById('f-'+k).value = s?.[k] || ''; });
   document.getElementById('f-sex').value = s?.sex || '';
+  document.getElementById('f-whats').value = s?.whats || '';
   document.getElementById('f-cycleWeeks').value = s?.cycleWeeks || '6';
   document.getElementById('f-days').value = s?.daysPerWeek || '3';
   document.getElementById('f-cycle').value = s?.cycle || '3';
@@ -2910,6 +2923,7 @@ function saveStudent() {
       age:              g('f-age'),
       birthDate:        g('f-birthDate'),
       sex:              g('f-sex'),
+      whats:            gt('f-whats'),
       goal:             gt('f-goal'),
       goalDeadline:     g('f-goalDeadline'),
       obs:              gt('f-obs'),
@@ -3201,6 +3215,7 @@ function renderDayTabs(s) {
       const hasEx = (s.exercises?.[d]||[]).length > 0;
       return `<button class="day-tab ${d===activeDay?'active':''} ${hasEx?'has-ex':''}" onclick="switchDay('${d}')">${d}<div class="dot"></div></button>`;
     }).join('') +
+    (days.length < 6 ? `<button class="day-tab" onclick="addDay()" title="Criar novo treino" style="font-size:18px;font-weight:700">+</button>` : '') +
     `<button class="day-tab" onclick="openStudentForm('${s.id}')" style="font-size:12px;color:var(--text3)">✏️ Editar</button>`;
 }
 function switchDay(d) { activeDay = d; const s = students.find(x => x.id === selectedStudentId); renderDayTabs(s); renderExerciseArea(s); }
@@ -3235,39 +3250,107 @@ async function removeExMedia(exId, mi) {
 }
 function addMediaToEx(exId) { openExModal(exId, true); }
 
+function botaoEnviarTreino(s) {
+  const tem = Object.values(s.exercises || {}).some(e => e.length > 0);
+  return tem ? `<button class="btn btn-primary btn-full" style="margin-top:14px;padding:15px" onclick="enviarTreinoWpp()">💬 Enviar treino por WhatsApp</button>
+    <div style="font-size:11px;color:var(--text3);text-align:center;margin-top:6px">${s.whats ? 'Vai para o WhatsApp de ' + _esc(s.name.split(' ')[0]) : 'Cadastre o WhatsApp do aluno para abrir direto na conversa'}</div>` : '';
+}
+function nomeDoDia(s, d) { return ((s.dayNames || {})[d] || '').trim(); }
 function renderExerciseArea(s) {
   const exs = (s.exercises||{})[activeDay] || [];
   const area = document.getElementById('exercise-area');
+  const nomeDia = nomeDoDia(s, activeDay);
   if (viewMode === 'edit') {
-    area.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
-      <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px">Treino ${activeDay}</div>
-      <div style="display:flex;gap:7px;align-items:center"><span class="badge badge-blue">${exs.length} ex.</span>
-      <button class="btn btn-primary btn-sm" onclick="openExModal()">+ Add</button></div></div>
+    area.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:12px;align-items:center">
+        <input class="ex-in" style="flex:1;text-align:left;font-weight:700;font-size:16px;padding:13px" placeholder="Treino ${activeDay} — nome (ex.: Pernas)" value="${_esc(nomeDia)}" oninput="setDayName(this.value)"/>
+        <button class="icon-btn" style="width:44px;height:44px;font-size:17px" onclick="duplicarDia()" title="Duplicar treino">⧉</button>
+        <button class="icon-btn danger" style="width:44px;height:44px;font-size:16px" onclick="apagarDia()" title="Apagar treino">🗑</button>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <span class="badge badge-blue">${exs.length} exercício${exs.length !== 1 ? 's' : ''}</span>
+        <button class="btn btn-primary btn-sm" onclick="abrirCatalogoEx()">+ Adicionar exercício</button></div>
       ${exs.length===0
-        ? `<div style="text-align:center;padding:28px 0;color:var(--text3)"><div style="font-size:34px;margin-bottom:8px">💪</div><p style="font-size:13px">Nenhum exercício.<br>Toque em <strong>+ Add</strong>.</p></div>`
+        ? `<div style="text-align:center;padding:28px 0;color:var(--text3)"><div style="font-size:34px;margin-bottom:8px">💪</div><p style="font-size:13px">Nenhum exercício.<br>Toque em <strong>+ Adicionar exercício</strong>.</p></div>`
         : exs.map((ex,i) => `<div class="ex-item">
-          <div class="ex-name">${ex.name}</div>
-          <div class="ex-meta"><span class="badge badge-blue">${ex.sets}×${ex.reps}</span><span class="badge badge-gray">⏱ ${ex.rest}s</span>${ex.muscle?`<span class="badge badge-green">${ex.muscle}</span>`:''}</div>
-          ${ex.obs?`<div class="ex-obs">📝 ${ex.obs}</div>`:''}
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+            <div style="min-width:0"><div style="font-size:10.5px;font-weight:800;letter-spacing:.8px;color:var(--accent);text-transform:uppercase">${_esc(ex.muscle || 'Exercício')}</div><div class="ex-name" style="margin-top:2px">${_esc(ex.name)}</div></div>
+            <div style="display:flex;gap:6px;flex-shrink:0">
+              ${i>0?`<button class="icon-btn" onclick="moveEx('${activeDay}',${i},-1)">↑</button>`:''}
+              ${i<exs.length-1?`<button class="icon-btn" onclick="moveEx('${activeDay}',${i},1)">↓</button>`:''}
+              <button class="icon-btn" onclick="openExModal('${ex.id}')" title="Editar nome, músculo e mídia">✏️</button>
+              <button class="icon-btn danger" onclick="deleteEx('${activeDay}','${ex.id}')">✕</button>
+            </div></div>
+          <div class="ex-fields">
+            <div><label>Séries</label><input class="ex-in" inputmode="numeric" value="${_esc(ex.sets)}" oninput="updEx('${ex.id}','sets',this.value)"/></div>
+            <div><label>Reps</label><input class="ex-in" value="${_esc(ex.reps)}" oninput="updEx('${ex.id}','reps',this.value)"/></div>
+            <div><label>Desc. (s)</label><input class="ex-in" inputmode="numeric" value="${_esc(ex.rest)}" oninput="updEx('${ex.id}','rest',this.value)"/></div>
+            <div><label>Carga (kg)</label><input class="ex-in" inputmode="decimal" value="${_esc(ex.load || '')}" oninput="updEx('${ex.id}','load',this.value)"/></div>
+          </div>
+          <input class="ex-in" style="text-align:left;font-size:13px" placeholder="Observação (opcional)" value="${_esc(ex.obs || '')}" oninput="updEx('${ex.id}','obs',this.value)"/>
           ${mediaThumbs(ex.media,ex.id,true)}
-          <div class="ex-actions">
-            ${i>0?`<button class="icon-btn" onclick="moveEx('${activeDay}',${i},-1)">↑</button>`:''}
-            ${i<exs.length-1?`<button class="icon-btn" onclick="moveEx('${activeDay}',${i},1)">↓</button>`:''}
-            <button class="icon-btn" onclick="openExModal('${ex.id}')">✏️</button>
-            <button class="icon-btn danger" onclick="deleteEx('${activeDay}','${ex.id}')">✕</button>
-          </div></div>`).join('')}`;
+        </div>`).join('')}
+      ${botaoEnviarTreino(s)}`;
   } else {
-    area.innerHTML = `<div style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;margin-bottom:14px">Treino ${activeDay}</div>
+    area.innerHTML = `<div style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;margin-bottom:14px">Treino ${activeDay}${nomeDia ? ' — ' + _esc(nomeDia) : ''}</div>
       ${exs.length===0
         ? `<div style="text-align:center;padding:28px 0;color:var(--text3)"><div style="font-size:34px;margin-bottom:8px">📋</div><p style="font-size:13px">Nenhum exercício.</p></div>`
         : exs.map((ex,i) => `<div class="view-ex"><div class="view-num">${i+1}</div>
           <div style="flex:1;min-width:0">
-            <div style="font-weight:700;font-size:15px;margin-bottom:6px">${ex.name}</div>
-            <div class="ex-meta"><span class="badge badge-blue">${ex.sets} séries</span><span class="badge badge-blue">${ex.reps} reps</span><span class="badge badge-gray">⏱ ${ex.rest}s</span>${ex.muscle?`<span class="badge badge-green">${ex.muscle}</span>`:''}</div>
-            ${ex.obs?`<div class="ex-obs" style="margin-top:7px">📝 ${ex.obs}</div>`:''}
+            <div style="font-weight:700;font-size:15px;margin-bottom:6px">${_esc(ex.name)}</div>
+            <div class="ex-meta"><span class="badge badge-blue">${_esc(ex.sets)} séries</span><span class="badge badge-blue">${_esc(ex.reps)} reps</span><span class="badge badge-gray">⏱ ${_esc(ex.rest)}s</span>${ex.load?`<span class="badge badge-gray">🏋 ${_esc(ex.load)} kg</span>`:''}${ex.muscle?`<span class="badge badge-green">${_esc(ex.muscle)}</span>`:''}</div>
+            ${ex.obs?`<div class="ex-obs" style="margin-top:7px">📝 ${_esc(ex.obs)}</div>`:''}
             ${ex.media&&ex.media.length?mediaThumbs(ex.media,ex.id,false):''}
-          </div></div>`).join('')}`;
+          </div></div>`).join('')}
+      ${botaoEnviarTreino(s)}`;
   }
+}
+function updEx(id, k, v) {
+  const s = students.find(x => x.id === selectedStudentId);
+  const ex = (s?.exercises?.[activeDay] || []).find(e => e.id === id);
+  if (!ex) return;
+  ex[k] = v;
+  clearTimeout(window._exSaveT); window._exSaveT = setTimeout(() => save(), 500);
+}
+function setDayName(v) {
+  const s = students.find(x => x.id === selectedStudentId);
+  if (!s) return;
+  s.dayNames = s.dayNames || {};
+  s.dayNames[activeDay] = v;
+  clearTimeout(window._exSaveT); window._exSaveT = setTimeout(() => save(), 500);
+}
+function addDay() {
+  const s = students.find(x => x.id === selectedStudentId);
+  const n = parseInt(s.cycle || 3);
+  if (n >= 6) { toast('⚠️ Máximo de 6 treinos (A–F)'); return; }
+  s.cycle = String(n + 1);
+  activeDay = cycleLetters(n + 1)[n];
+  save(); renderDayTabs(s); renderExerciseArea(s);
+  toast('✅ Treino ' + activeDay + ' criado');
+}
+function duplicarDia() {
+  const s = students.find(x => x.id === selectedStudentId);
+  const n = parseInt(s.cycle || 3);
+  if (n >= 6) { toast('⚠️ Máximo de 6 treinos (A–F)'); return; }
+  const origem = activeDay, novo = cycleLetters(n + 1)[n];
+  s.exercises = s.exercises || {};
+  s.exercises[novo] = (s.exercises[origem] || []).map(e => ({ ...JSON.parse(JSON.stringify({ ...e, media: [] })), id: uid() }));
+  s.dayNames = s.dayNames || {};
+  s.dayNames[novo] = (nomeDoDia(s, origem) || 'Treino ' + origem) + ' (cópia)';
+  s.cycle = String(n + 1); activeDay = novo;
+  save(); renderDayTabs(s); renderExerciseArea(s);
+  toast('⧉ Treino duplicado em ' + novo);
+}
+async function apagarDia() {
+  const s = students.find(x => x.id === selectedStudentId);
+  const n = parseInt(s.cycle || 3), letras = cycleLetters(n), ultimo = letras[letras.length - 1] === activeDay;
+  const remover = ultimo && n > 1;
+  const ok = await showConfirm('🗑', remover ? `Apagar o treino ${activeDay}?` : `Limpar o treino ${activeDay}?`, remover ? 'O treino e todos os exercícios dele serão removidos.' : 'Todos os exercícios deste treino serão removidos (a aba continua).', remover ? 'Apagar' : 'Limpar');
+  if (!ok) return;
+  delete (s.exercises || {})[activeDay];
+  if (s.dayNames) delete s.dayNames[activeDay];
+  if (remover) { s.cycle = String(n - 1); activeDay = cycleLetters(n - 1)[n - 2]; }
+  save(); renderDayTabs(s); renderExerciseArea(s);
+  toast('🗑 Removido');
 }
 
 // ══════════════════════════════════════════
@@ -3338,13 +3421,13 @@ function buildPDFHtml(s) {
   const [bmiTxt] = bmi ? bmiLabel(parseFloat(bmi)) : ['—'];
   const blocks = days.map(d => {
     const exs = (s.exercises||{})[d]||[];
-    return `<div class="day-block"><div class="day-title">Treino ${d}</div>
+    return `<div class="day-block"><div class="day-title">Treino ${d}${nomeDoDia(s,d) ? " — " + nomeDoDia(s,d) : ""}</div>
       ${exs.length===0 ? `<p style="color:#999;font-style:italic;font-size:13px">Nenhum exercício.</p>`
-      : `<table><thead><tr><th>#</th><th>Exercício</th><th>Séries</th><th>Reps</th><th>Descanso</th><th>Músculo</th></tr></thead><tbody>
+      : `<table><thead><tr><th>#</th><th>Exercício</th><th>Séries</th><th>Reps</th><th>Descanso</th><th>Carga</th><th>Músculo</th></tr></thead><tbody>
         ${exs.map((ex,i) => `<tr><td>${i+1}</td>
           <td><strong>${ex.name}</strong>${ex.obs?`<br><small style="color:#666">${ex.obs}</small>`:''}
           ${ex.media&&ex.media.filter(m=>m.type==='image').length?`<br>${ex.media.filter(m=>m.type==='image').map(m=>`<img src="${m.dataUrl}" style="width:60px;height:60px;object-fit:cover;border-radius:6px;margin:4px 4px 0 0">`).join('')}`:''}</td>
-          <td>${ex.sets}</td><td>${ex.reps}</td><td>${ex.rest}s</td><td>${ex.muscle||'—'}</td></tr>`).join('')}
+          <td>${ex.sets}</td><td>${ex.reps}</td><td>${ex.rest}s</td><td>${ex.load ? ex.load + ' kg' : '—'}</td><td>${ex.muscle||'—'}</td></tr>`).join('')}
       </tbody></table>`}</div>`;
   }).join('');
   const photoHtml = s.photo ? `<img src="${s.photo}" style="width:70px;height:70px;border-radius:50%;object-fit:cover;border:3px solid #b08d57;margin-right:16px"/>` : '<div style="width:70px;height:70px;border-radius:50%;background:#f4efe3;display:flex;align-items:center;justify-content:center;font-size:32px;margin-right:16px">🧍</div>';
@@ -4002,7 +4085,7 @@ function enviarWpp(id, tipo) {
   const s = students.find(x => x.id === id);
   if (!s) return;
   fecharWppMenu();
-  window.open(`https://wa.me/?text=${encodeURIComponent(montarMsgWpp(s, tipo))}`, '_blank');
+  window.open(wppUrl(s, montarMsgWpp(s, tipo)), '_blank');
   toast('💬 WhatsApp aberto!');
 }
 
@@ -4112,7 +4195,7 @@ function enviarReposicaoWpp(studentId, dk, novoDk, hora) {
   const dataTxt = alvo.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
   const msg = `Oi, ${s.name.split(' ')[0]}! 👋\n\nPodemos repor a aula do dia ${d}/${m} ${quando} (${dataTxt}) às *${hora}*? 💪\n\nMe confirma, por favor!`;
   document.getElementById('repor-sug-overlay')?.remove();
-  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  window.open(wppUrl(s, msg), '_blank');
   toast('💬 WhatsApp aberto!');
 }
 
@@ -4386,7 +4469,7 @@ function enviarReciboWpp() {
   const d = lerDadosRecibo(true);
   if (!(d.valor > 0)) { toast('⚠️ Informe o valor'); return; }
   const msg = `🧾 *RECIBO Nº ${String(d.numero).padStart(4, '0')}*\n\nRecebi de *${d.aluno}* a quantia de *${fmtMoeda(d.valor)}* (${valorPorExtenso(d.valor)}), referente a ${d.ref || 'serviços prestados'}.\n\n${d.cfg.cidade}, ${dataPorExtenso(d.data)}.\n\n${d.cfg.nome}\nPersonal Trainer${d.cfg.cref ? ' · ' + d.cfg.cref : ''}${d.cfg.doc ? '\n' + d.cfg.doc : ''}`;
-  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  window.open(wppUrl(students.find(x => x.id === _reciboStudentId), msg), '_blank');
   atualizarPreviaRecibo();
 }
 function abrirReciboCfg() {
@@ -4517,7 +4600,7 @@ Qualquer dúvida, é só me chamar! 🙏`;
 function enviarReajusteWpp() {
   const msg = document.getElementById('rj-msg').value.trim();
   if (!msg) return;
-  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  window.open(wppUrl(students.find(x => x.id === _reajusteId), msg), '_blank');
   toast('💬 WhatsApp aberto! Depois toque em "Aplicar novo valor".', 3500);
 }
 async function aplicarReajuste() {
@@ -4997,6 +5080,365 @@ function crParar(silencioso) {
   if (!silencioso) crAtualizarTela();
 }
 function fecharCronometro() { crParar(true); document.querySelectorAll('#cr-overlay').forEach(e => e.remove()); }
+
+
+// ══════════════════════════════════════════
+// WHATSAPP DO ALUNO
+// ══════════════════════════════════════════
+function wppNumero(s) {
+  const d = String((s && s.whats) || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('55') && d.length >= 12) return d;
+  if (d.length === 10 || d.length === 11) return '55' + d;
+  return d;
+}
+function wppUrl(s, msg) { return `https://wa.me/${wppNumero(s)}?text=${encodeURIComponent(msg)}`; }
+
+// ══════════════════════════════════════════
+// CADASTRO RÁPIDO
+// ══════════════════════════════════════════
+function abrirCadastroRapido() {
+  document.querySelectorAll('#cad-overlay').forEach(e => e.remove());
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="cad-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:350;display:flex;align-items:flex-end;backdrop-filter:blur(4px)" onclick="if(event.target===this)this.remove()">
+      <div style="background:var(--surface);border:1px solid var(--border2);border-radius:22px 22px 0 0;padding:20px 16px calc(env(safe-area-inset-bottom,0px) + 20px);width:100%;max-height:92vh;overflow-y:auto;animation:slideUp .28s ease">
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:17px;margin-bottom:4px">➕ Novo aluno</div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:14px">Só o essencial. Depois você já monta o treino.</div>
+        <div class="form-label">Nome *</div><input class="form-input" id="cr-nome" placeholder="Ex.: Carolina Dias" style="margin-bottom:12px"/>
+        <div class="form-label">WhatsApp</div><input class="form-input" id="cr-whats" type="tel" inputmode="tel" placeholder="(85) 99999-9999" style="margin-bottom:12px"/>
+        <div class="form-label">Objetivo</div><input class="form-input" id="cr-obj" placeholder="Ex.: Hipertrofia, emagrecimento, saúde" style="margin-bottom:12px"/>
+        <div class="form-label">Restrições</div><input class="form-input" id="cr-rest" placeholder="Ex.: dor no joelho direito, hérnia de disco" style="margin-bottom:14px"/>
+        <button class="btn btn-primary btn-full" style="padding:14px" onclick="salvarCadastroRapido()">Cadastrar e montar treino ›</button>
+        <button class="btn btn-ghost btn-full" style="margin-top:8px" onclick="document.getElementById('cad-overlay').remove();openStudentForm(null)">Cadastro completo (peso, altura, mensalidade...)</button>
+      </div>
+    </div>`);
+  setTimeout(() => document.getElementById('cr-nome')?.focus(), 250);
+}
+function salvarCadastroRapido() {
+  const nome = document.getElementById('cr-nome').value.trim();
+  if (!nome) { toast('⚠️ Informe o nome do aluno'); return; }
+  const ns = { id: uid(), name: nome, whats: document.getElementById('cr-whats').value.trim(), goal: document.getElementById('cr-obj').value.trim(), lesoes: document.getElementById('cr-rest').value.trim(),
+    weight: '', height: '', age: '', birthDate: '', sex: '', goalDeadline: '', obs: '', daysPerWeek: '3', cycle: '1', cycleStartDate: '', cycleWeeks: '6',
+    payDay: '', valor: '', pacoteTotal: '', pacoteInicio: '', payStatus: 'ok', photo: null, muscleMass: '', bodyFat: '', doencas: '', medicamentos: '', nivelAtividade: '', obsLegal: '',
+    objetivosAnamnese: [], tags: [], exercises: {}, progressHistory: [] };
+  students.push(ns); save();
+  try { trackEvent('aluno_cadastrado'); } catch(e) {}
+  document.getElementById('cad-overlay')?.remove();
+  selectedStudentId = ns.id;
+  showStudentDetail(ns.id);
+  toast('✅ Aluno cadastrado! Monte o treino.');
+  setTimeout(() => { selectedStudentId = ns.id; abrirCatalogoEx(); }, 400);
+}
+
+// ══════════════════════════════════════════
+// BIBLIOTECA DE EXERCÍCIOS (catálogo por grupo muscular)
+// ══════════════════════════════════════════
+const GRUPOS_EX = ['Todos', 'Peito', 'Costas', 'Ombros', 'Bíceps', 'Tríceps', 'Quadríceps', 'Posterior', 'Glúteos', 'Panturrilha', 'Abdômen', 'Cardio', 'Funcional'];
+const DEF_EX = { c: ['4', '8-10', '90'], i: ['3', '10-12', '60'], t: ['3', '30s', '45'], k: ['1', '20 min', '0'] };
+const CATALOGO_RAW = `
+Peito|Supino reto com barra|c
+Peito|Supino reto com halteres|c
+Peito|Supino inclinado com barra|c
+Peito|Supino inclinado com halteres|c
+Peito|Supino declinado|c
+Peito|Supino reto na máquina|c
+Peito|Supino inclinado na máquina|c
+Peito|Crucifixo reto com halteres|i
+Peito|Crucifixo inclinado com halteres|i
+Peito|Crucifixo na máquina (peck deck)|i
+Peito|Crossover na polia alta|i
+Peito|Crossover na polia baixa|i
+Peito|Pullover com halter|i
+Peito|Flexão de braço|c
+Peito|Flexão de braço inclinada (mãos apoiadas)|c
+Costas|Puxada frontal na polia|c
+Costas|Puxada com triângulo|c
+Costas|Puxada supinada|c
+Costas|Puxada com pegada neutra|c
+Costas|Remada curvada com barra|c
+Costas|Remada unilateral com halter (serrote)|c
+Costas|Remada baixa na polia|c
+Costas|Remada cavalinho|c
+Costas|Remada na máquina|c
+Costas|Remada articulada (pegada neutra)|c
+Costas|Barra fixa|c
+Costas|Barra fixa assistida|c
+Costas|Pulldown com corda (braços estendidos)|i
+Costas|Extensão lombar no banco|i
+Costas|Extensão lombar na máquina|i
+Ombros|Desenvolvimento com halteres|c
+Ombros|Desenvolvimento com barra|c
+Ombros|Desenvolvimento na máquina|c
+Ombros|Desenvolvimento Arnold|c
+Ombros|Elevação lateral com halteres|i
+Ombros|Elevação lateral na polia|i
+Ombros|Elevação frontal com halteres|i
+Ombros|Elevação frontal na polia|i
+Ombros|Crucifixo inverso com halteres|i
+Ombros|Crucifixo inverso na máquina|i
+Ombros|Face pull|i
+Ombros|Remada alta|c
+Ombros|Encolhimento com halteres|i
+Ombros|Encolhimento com barra|i
+Bíceps|Rosca direta com barra|i
+Bíceps|Rosca direta com barra W|i
+Bíceps|Rosca alternada com halteres|i
+Bíceps|Rosca martelo|i
+Bíceps|Rosca concentrada|i
+Bíceps|Rosca Scott|i
+Bíceps|Rosca na polia baixa|i
+Bíceps|Rosca martelo na polia com corda|i
+Bíceps|Rosca inclinada com halteres|i
+Tríceps|Tríceps pulley com barra|i
+Tríceps|Tríceps pulley com corda|i
+Tríceps|Tríceps testa com barra W|i
+Tríceps|Tríceps testa com halteres|i
+Tríceps|Tríceps francês com halter|i
+Tríceps|Tríceps coice|i
+Tríceps|Tríceps na polia unilateral|i
+Tríceps|Mergulho no banco|i
+Tríceps|Mergulho nas paralelas|c
+Tríceps|Supino fechado|c
+Quadríceps|Agachamento livre|c
+Quadríceps|Agachamento no smith|c
+Quadríceps|Agachamento frontal|c
+Quadríceps|Agachamento sumô|c
+Quadríceps|Agachamento búlgaro|c
+Quadríceps|Agachamento goblet (com halter)|c
+Quadríceps|Agachamento no hack|c
+Quadríceps|Leg press 45°|c
+Quadríceps|Leg press horizontal|c
+Quadríceps|Cadeira extensora|i
+Quadríceps|Afundo com halteres|c
+Quadríceps|Afundo no smith|c
+Quadríceps|Passada (avanço) caminhando|c
+Quadríceps|Avanço reverso|c
+Quadríceps|Subida no banco (step-up)|c
+Posterior|Mesa flexora|i
+Posterior|Cadeira flexora|i
+Posterior|Flexora em pé|i
+Posterior|Stiff com barra|c
+Posterior|Stiff com halteres|c
+Posterior|Levantamento terra|c
+Posterior|Levantamento terra romeno|c
+Glúteos|Elevação pélvica (hip thrust) com barra|c
+Glúteos|Hip thrust na máquina|c
+Glúteos|Ponte de glúteo no solo|i
+Glúteos|Glúteo na polia (coice)|i
+Glúteos|Glúteo 4 apoios com caneleira|i
+Glúteos|Cadeira abdutora|i
+Glúteos|Cadeira adutora|i
+Glúteos|Abdução de quadril com mini band|i
+Glúteos|Glúteo na máquina (kickback)|i
+Panturrilha|Panturrilha em pé na máquina|i
+Panturrilha|Panturrilha sentado|i
+Panturrilha|Panturrilha no leg press|i
+Panturrilha|Panturrilha no degrau (unilateral)|i
+Panturrilha|Panturrilha no smith|i
+Abdômen|Abdominal supra (crunch)|i
+Abdômen|Abdominal infra (elevação de pernas)|i
+Abdômen|Abdominal oblíquo|i
+Abdômen|Prancha|t
+Abdômen|Prancha lateral|t
+Abdômen|Abdominal na polia (com corda)|i
+Abdômen|Abdominal na máquina|i
+Abdômen|Elevação de pernas na barra fixa|i
+Abdômen|Abdominal bicicleta|i
+Abdômen|Dead bug|i
+Abdômen|Bird-dog|i
+Abdômen|Russian twist|i
+Abdômen|Roda abdominal|i
+Cardio|Esteira (caminhada)|k
+Cardio|Esteira (corrida)|k
+Cardio|Bicicleta ergométrica|k
+Cardio|Elíptico|k
+Cardio|Remo ergômetro|k
+Cardio|Simulador de escada|k
+Cardio|Polichinelo|t
+Cardio|Pular corda|t
+Cardio|Corda naval|t
+Cardio|Caminhada ao ar livre|k
+Funcional|Sentar e levantar da cadeira|i
+Funcional|Agachamento com apoio (TRX)|i
+Funcional|Equilíbrio unipodal|t
+Funcional|Marcha estacionária|t
+Funcional|Elevação de calcanhar com apoio|i
+Funcional|Farmer walk (caminhada com carga)|t
+Funcional|Kettlebell swing|c
+Funcional|Remada com elástico|i
+Funcional|Desenvolvimento com elástico|i
+Funcional|Caminhada lateral com mini band|i
+Funcional|Mobilidade de quadril (90/90)|t
+Funcional|Mobilidade torácica (rotação)|i
+Funcional|Gato-camelo|i
+Funcional|Alongamento de posterior de coxa|t
+`;
+const CATALOGO_BASE = CATALOGO_RAW.trim().split('\n').map(l => { const [g, n, t] = l.split('|'); return { n, g, t }; });
+function exCustom() { try { return JSON.parse(localStorage.getItem('fp_ex_custom') || '[]'); } catch(e) { return []; } }
+function catalogoEx() {
+  const base = CATALOGO_BASE.slice(), vistos = new Set(base.map(e => _norm(e.n)));
+  exCustom().forEach(e => { if (!vistos.has(_norm(e.n))) { vistos.add(_norm(e.n)); base.push({ n: e.n, g: e.g || '', t: e.t || 'i', custom: true }); } });
+  return base;
+}
+let _sheet = { q: '', g: 'Todos', added: {}, cat: [] };
+function abrirCatalogoEx() {
+  const st = students.find(x => x.id === selectedStudentId);
+  if (!st) return;
+  _sheet = { q: '', g: 'Todos', added: {}, cat: catalogoEx() };
+  document.querySelectorAll('#sheet-overlay').forEach(e => e.remove());
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="sheet-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:340;display:flex;align-items:flex-end" onclick="if(event.target===this)fecharCatalogoEx()">
+      <div style="background:var(--surface);border-radius:22px 22px 0 0;padding:18px 16px 0;width:100%;height:88vh;display:flex;flex-direction:column;animation:slideUp .28s ease">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <div><div style="font-family:'Syne',sans-serif;font-weight:800;font-size:18px">Adicionar exercício</div><div style="font-size:12px;color:var(--text2)">${_esc(st.name)} · Treino ${activeDay}${nomeDoDia(st, activeDay) ? ' — ' + _esc(nomeDoDia(st, activeDay)) : ''}</div></div>
+          <button class="btn btn-ghost" onclick="fecharCatalogoEx()" style="padding:8px 12px">✕</button>
+        </div>
+        <input id="sheet-q" class="form-input" type="search" placeholder="Buscar exercício" oninput="_sheet.q=this.value;renderSheetEx()" autocomplete="off" style="margin-bottom:10px"/>
+        <div class="hr-chips" id="sheet-chips" style="margin-bottom:6px"></div>
+        <div id="sheet-list" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch"></div>
+        <div style="padding:10px 0 calc(env(safe-area-inset-bottom,0px) + 12px)"><button class="btn btn-primary btn-full" id="sheet-ok" onclick="fecharCatalogoEx()" style="padding:14px">Concluir</button></div>
+      </div>
+    </div>`);
+  renderSheetEx();
+}
+function fecharCatalogoEx() { document.querySelectorAll('#sheet-overlay').forEach(e => e.remove()); }
+function sheetGrupo(g) { _sheet.g = g; renderSheetEx(); }
+function renderSheetEx() {
+  const list = document.getElementById('sheet-list');
+  if (!list) return;
+  document.getElementById('sheet-chips').innerHTML = GRUPOS_EX.map(g => `<button class="hr-chip ${_sheet.g === g ? 'on' : ''}" onclick="sheetGrupo('${g}')">${g}</button>`).join('');
+  const nAdd = Object.keys(_sheet.added).length;
+  document.getElementById('sheet-ok').textContent = nAdd ? `✓ Concluir (${nAdd} adicionado${nAdd !== 1 ? 's' : ''})` : 'Concluir';
+  const q = _sheet.q.trim(), n = _norm(q);
+  let lista = _sheet.cat.map((e, i) => ({ ...e, i })).filter(e => (_sheet.g === 'Todos' || e.g === _sheet.g) && (!n || _norm(e.n).includes(n)));
+  if (n) lista.sort((a, b) => (_norm(b.n).startsWith(n) ? 1 : 0) - (_norm(a.n).startsWith(n) ? 1 : 0));
+  const exato = n && _sheet.cat.some(e => _norm(e.n) === n);
+  const criar = (n && !exato) ? `<button onclick="criarExAdd()" style="width:100%;text-align:left;background:transparent;border:1.5px dashed var(--accent);color:var(--accent);border-radius:14px;padding:14px;font-weight:700;font-size:14px;cursor:pointer;margin-bottom:6px;font-family:inherit">＋ Criar “${_esc(q)}” e adicionar</button>` : '';
+  const total = lista.length;
+  lista = lista.slice(0, 80);
+  list.innerHTML = criar + lista.map(e => `<div class="sheet-row"><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:15px">${_esc(e.n)}</div><div style="font-size:12px;color:var(--text3);margin-top:2px">${_esc(e.g || 'Sem grupo')}${e.custom ? ' · seu' : ''}</div></div>
+      <button class="sheet-plus ${_sheet.added[e.n] ? 'ok' : ''}" onclick="addExCat(${e.i})">${_sheet.added[e.n] ? '✓' : '+'}</button></div>`).join('')
+    + (total > 80 ? `<div style="text-align:center;font-size:12px;color:var(--text3);padding:10px">Mostrando 80 de ${total}. Refine a busca.</div>` : '')
+    + (!lista.length && !criar ? '<div style="text-align:center;color:var(--text3);padding:30px 0;font-size:13px">Nenhum exercício neste grupo.</div>' : '');
+}
+function addExPronto(nome, grupo, tipo) {
+  const st = students.find(x => x.id === selectedStudentId);
+  if (!st) return;
+  const d = DEF_EX[tipo] || DEF_EX.i;
+  st.exercises = st.exercises || {};
+  st.exercises[activeDay] = st.exercises[activeDay] || [];
+  st.exercises[activeDay].push({ id: uid(), name: nome, sets: d[0], reps: d[1], rest: d[2], load: '', muscle: grupo || '', obs: '', media: [] });
+  save(); renderDayTabs(st); renderExerciseArea(st);
+}
+function addExCat(i) {
+  const e = _sheet.cat[i];
+  if (!e) return;
+  if (_sheet.added[e.n]) { toast('Já adicionado neste treino'); return; }
+  addExPronto(e.n, e.g, e.t);
+  _sheet.added[e.n] = 1;
+  renderSheetEx();
+}
+function criarExAdd() {
+  let nome = _sheet.q.trim();
+  if (!nome) return;
+  nome = nome.charAt(0).toUpperCase() + nome.slice(1);
+  const g = _sheet.g !== 'Todos' ? _sheet.g : '';
+  const lista = exCustom(); lista.push({ n: nome, g, t: 'i' });
+  localStorage.setItem('fp_ex_custom', JSON.stringify(lista));
+  _sheet.cat = catalogoEx();
+  addExPronto(nome, g, 'i');
+  _sheet.added[nome] = 1; _sheet.q = '';
+  const inp = document.getElementById('sheet-q'); if (inp) inp.value = '';
+  renderSheetEx();
+  toast('✅ Exercício criado e adicionado');
+}
+
+// ══════════════════════════════════════════
+// ENVIAR TREINO POR WHATSAPP (link para o aluno)
+// ══════════════════════════════════════════
+function _b64u(bytes) { let b = ''; for (let i = 0; i < bytes.length; i += 8192) b += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function _unb64u(t) { t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; const b = atob(t), out = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i); return out; }
+async function codificarTreino(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  if (typeof CompressionStream !== 'undefined') {
+    const cs = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return 'z.' + _b64u(new Uint8Array(await new Response(cs).arrayBuffer()));
+  }
+  return 'b.' + _b64u(bytes);
+}
+async function decodificarTreino(code) {
+  const [tipo, dados] = [code.slice(0, 1), code.slice(2)];
+  let bytes = _unb64u(dados);
+  if (tipo === 'z') { const ds = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')); bytes = new Uint8Array(await new Response(ds).arrayBuffer()); }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+function montarPayloadTreino(st) {
+  const dias = cycleLetters(parseInt(st.cycle || 3)).filter(l => (st.exercises?.[l] || []).length > 0);
+  return { v: 1, n: st.name.split(' ')[0], p: 'Victor Saraiva Personal Trainer', g: st.goal || '', u: dateKey(new Date()),
+    d: dias.map(l => ({ l, t: nomeDoDia(st, l), e: st.exercises[l].map(e => [e.name, e.sets, e.reps, e.rest, e.load || '', e.obs || '']) })) };
+}
+async function enviarTreinoWpp() {
+  const st = students.find(x => x.id === selectedStudentId);
+  if (!st) return;
+  const payload = montarPayloadTreino(st);
+  if (!payload.d.length) { toast('⚠️ Adicione exercícios antes de enviar'); return; }
+  try {
+    const code = await codificarTreino(payload);
+    const url = location.href.split('#')[0] + '#treino=' + code;
+    const msg = `Oi, ${st.name.split(' ')[0]}! 💪\n\nSeu treino está pronto! É só abrir o link no celular:\n${url}\n\nSe tiver dúvida em algum exercício, me chama aqui. Bom treino!`;
+    window.open(wppUrl(st, msg), '_blank');
+    toast(st.whats ? '💬 WhatsApp aberto!' : '💬 Escolha o contato no WhatsApp', 3000);
+  } catch(e) { toast('⚠️ Não consegui gerar o link'); }
+}
+
+// ══════════════════════════════════════════
+// PÁGINA DO ALUNO (abre pelo link enviado)
+// ══════════════════════════════════════════
+function _hashStr(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+async function iniciarVisaoAluno() {
+  const code = decodeURIComponent(location.hash.slice('#treino='.length));
+  let t = null;
+  try { t = await decodificarTreino(code); } catch(e) {}
+  const root = document.createElement('div');
+  root.id = 'aluno-view';
+  root.style.cssText = 'position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;z-index:2147483000;background:var(--bg);color:var(--text);font-family:"DM Sans",sans-serif';
+  document.body.appendChild(root);
+  if (!t || !t.d || !t.d.length) { root.innerHTML = '<div style="padding:60px 24px;text-align:center;font-size:15px">Link inválido ou incompleto.<br>Peça um novo link ao seu personal.</div>'; return; }
+  window._av = { t, dia: t.d[0].l, chave: 'av_' + _hashStr(code) };
+  renderAlunoView();
+}
+function _avFeitos() { try { return JSON.parse(localStorage.getItem(window._av.chave) || '{}'); } catch(e) { return {}; } }
+function avMarcar(l, i) {
+  const f = _avFeitos(); f[l] = f[l] || [];
+  const k = f[l].indexOf(i); if (k >= 0) f[l].splice(k, 1); else f[l].push(i);
+  try { localStorage.setItem(window._av.chave, JSON.stringify(f)); } catch(e) {}
+  renderAlunoView();
+}
+function avDia(l) { window._av.dia = l; renderAlunoView(); const r = document.getElementById('aluno-view'); if (r) r.scrollTop = 0; }
+function avLimpar() { try { localStorage.removeItem(window._av.chave); } catch(e) {} renderAlunoView(); }
+function renderAlunoView() {
+  const { t, dia } = window._av, root = document.getElementById('aluno-view');
+  const d = t.d.find(x => x.l === dia) || t.d[0], feitos = _avFeitos()[d.l] || [];
+  const e2 = _esc;
+  root.innerHTML = `<div style="max-width:560px;margin:0 auto;padding:22px 16px 40px">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">${typeof LOGO_ICON_B64 !== 'undefined' ? `<img src="data:image/png;base64,${LOGO_ICON_B64}" style="width:38px;height:38px;object-fit:contain"/>` : ''}<div style="font-size:12px;color:var(--text2);line-height:1.3">${e2(t.p || '')}</div></div>
+    <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:24px;margin-bottom:4px">Treino de ${e2(t.n)}</div>
+    ${t.g ? `<div style="font-size:13px;color:var(--text2);margin-bottom:4px">🎯 ${e2(t.g)}</div>` : ''}
+    ${t.u ? `<div style="font-size:11.5px;color:var(--text3);margin-bottom:16px">Atualizado em ${t.u.split('-').reverse().join('/')}</div>` : ''}
+    <div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:16px;padding-bottom:4px">${t.d.map(x => `<button onclick="avDia('${x.l}')" style="flex-shrink:0;border:1px solid ${x.l === d.l ? 'var(--accent)' : 'var(--border)'};background:${x.l === d.l ? 'var(--accent)' : 'var(--card)'};color:${x.l === d.l ? '#fff' : 'var(--text2)'};border-radius:20px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit">${x.l}${x.t ? ' · ' + e2(x.t) : ''}</button>`).join('')}</div>
+    ${d.e.map((x, i) => { const ok = feitos.includes(i); return `<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:10px;opacity:${ok ? .55 : 1}">
+      <div style="display:flex;align-items:flex-start;gap:12px">
+        <button onclick="avMarcar('${d.l}',${i})" aria-label="Marcar como feito" style="width:30px;height:30px;border-radius:50%;border:2px solid ${ok ? 'var(--accent)' : 'var(--border2,var(--border))'};background:${ok ? 'var(--accent)' : 'transparent'};color:#fff;font-size:16px;cursor:pointer;flex-shrink:0;margin-top:1px">${ok ? '✓' : ''}</button>
+        <div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px;${ok ? 'text-decoration:line-through;' : ''}">${i + 1}. ${e2(x[0])}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><span class="badge badge-blue">${e2(x[1])} séries</span><span class="badge badge-blue">${e2(x[2])} reps</span>${x[3] && x[3] !== '0' ? `<span class="badge badge-gray">⏱ ${e2(x[3])}s descanso</span>` : ''}${x[4] ? `<span class="badge badge-gray">🏋 ${e2(x[4])} kg</span>` : ''}</div>
+          ${x[5] ? `<div style="font-size:12.5px;color:var(--text2);margin-top:8px">📝 ${e2(x[5])}</div>` : ''}</div></div></div>`; }).join('')}
+    <div style="text-align:center;margin-top:18px"><button onclick="avLimpar()" style="background:none;border:none;color:var(--text3);font-size:12px;text-decoration:underline;cursor:pointer;font-family:inherit">Limpar marcações</button></div>
+    <div style="text-align:center;font-size:11.5px;color:var(--text3);margin-top:14px">Toque no círculo ao terminar cada exercício. Dúvidas? Fale com seu personal.</div>
+  </div>`;
+}
+if (location.hash.indexOf('#treino=') === 0) {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciarVisaoAluno); else iniciarVisaoAluno();
+}
 
 // ══════════════════════════════════════════
 // FINANÇAS — extrato mês a mês
@@ -5761,7 +6203,7 @@ function confirmarPresencaWpp(studentId) {
   const hojeT = getTimeForDay(sc, new Date().getDay());
   const hora = hojeT ? ` às *${hojeT}*` : '';
   const msg = `Oi, ${nome}! 👋\n\nConfirma sua aula hoje${hora}? 💪\n\nQualquer imprevisto, só me avisar!`;
-  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  window.open(wppUrl(s, msg), '_blank');
   toast('💬 WhatsApp aberto!');
 }
 
@@ -5916,7 +6358,7 @@ function mandarParabensWpp(studentId) {
   if (!s) return;
   const nome = s.name.split(' ')[0];
   const msg = `Feliz aniversário, ${nome}! 🎉🎂\n\nQue seu novo ciclo venha com muita saúde, energia e disposição pra continuar evoluindo! 💪\n\nUm abraço do seu personal! 🥳`;
-  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  window.open(wppUrl(s, msg), '_blank');
   toast('💬 WhatsApp aberto!');
 }
 
@@ -6778,8 +7220,7 @@ function buildWppMsg(s, tipo) {
 function sendWppMsg() {
   const msg = document.getElementById('wpp-msg-text').value.trim();
   if (!msg) return;
-  const encoded = encodeURIComponent(msg);
-  window.open(`https://wa.me/?text=${encoded}`, '_blank');
+  window.open(wppUrl(students.find(x => x.id === wppStudentId), msg), '_blank');
   toast('💬 WhatsApp aberto!');
 }
 

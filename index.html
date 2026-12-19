@@ -1306,6 +1306,52 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
 @keyframes splashLogo{from{opacity:0;transform:scale(.94) translateY(6px)}to{opacity:1;transform:none}}
 @keyframes splashBar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
 @keyframes splashAuto{to{opacity:0;visibility:hidden}}
+
+/* ══════ TEMA FITNESS · preto + laranja ══════ */
+#topbar{background:var(--bg);border-bottom:none;box-shadow:none !important;padding-bottom:12px}
+#topbar .logo{font-size:20px;letter-spacing:-.2px}
+.theme-btn,.back-btn{border-radius:14px;width:40px;height:40px;background:var(--card);border-color:var(--border)}
+#main{padding-top:6px}
+/* cartões */
+.card{border-radius:22px;border:1px solid var(--border);padding:18px;background:var(--card);box-shadow:none}
+html.light-mode .card,html.light-mode .student-card,html.light-mode .stat-card{box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 22px rgba(0,0,0,.05)}
+.card-title{font-family:'Syne',sans-serif;font-weight:800;font-size:15px;color:var(--text);letter-spacing:-.1px;text-transform:none;margin-bottom:14px}
+.stat-card{border-radius:20px;padding:15px 12px;background:var(--card)}
+.stat-val{font-size:28px;letter-spacing:-.5px}
+.stat-lbl{font-size:11.5px;color:var(--text3);font-weight:600}
+.student-card{border-radius:22px;padding:15px;border-color:var(--border)}
+.student-card:active{border-color:var(--accent)}
+/* campos e botões */
+.form-input,.form-select,.form-textarea,.search-input{border-radius:14px;background:var(--surface);border-color:var(--border)}
+html.light-mode .form-input,html.light-mode .form-select,html.light-mode .form-textarea,html.light-mode .search-input{background:#fff}
+.form-input:focus,.form-select:focus,.form-textarea:focus,.search-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+.btn{border-radius:14px;font-weight:700;letter-spacing:.1px}
+.btn-primary{box-shadow:0 6px 18px rgba(var(--accent-rgb),.22);font-weight:800}
+.btn-ghost{background:var(--card);border-color:var(--border);color:var(--text)}
+.btn-outline{border-color:var(--accent-mid);color:var(--accent)}
+.icon-btn{border-radius:12px}
+/* chips: ativo = laranja cheio */
+.hr-chip,.filter-chip,.sort-btn{background:var(--card);border-color:var(--border);color:var(--text2)}
+.hr-chip.on,.filter-chip.active{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+.day-tab.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.av-toggle{border-radius:16px;background:var(--card)}
+.av-toggle button{border-radius:12px}
+.av-toggle button.on{background:var(--accent);color:var(--accent-text)}
+.sheet-plus.ok{color:var(--accent-text)}
+.sheet-plus{background:var(--accent-dim);color:var(--accent)}
+.badge-blue{background:var(--accent-dim);color:var(--accent)}
+/* barra de baixo flutuante (pílula) */
+#bottomnav{margin:0 12px calc(var(--safe-bottom) + 10px);padding:6px;border:1px solid var(--border);border-radius:30px;background:var(--card);box-shadow:0 12px 32px rgba(0,0,0,.38)}
+html.light-mode #bottomnav{box-shadow:0 10px 28px rgba(0,0,0,.12)}
+.nav-item{border-radius:24px;padding:8px 2px 7px;gap:3px;font-size:9.5px;color:var(--text3)}
+.nav-item.active{background:var(--accent-dim);color:var(--accent)}
+.nav-dot{display:none}
+.nav-icon{font-size:20px}
+#fab-hoje{background:var(--accent);color:var(--accent-text);bottom:calc(var(--safe-bottom,0px) + 96px)}
+/* saudação */
+.greet{border-radius:24px;padding:18px}
+.greet-name{font-size:22px;letter-spacing:-.3px}
+html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:9px;padding:2px}
 </style>
 </head>
 <body>
@@ -5491,12 +5537,12 @@ function corpoSVG(lado) {
   ].join('');
   const shape = (f, c) => f[0] === 'e' ? `<ellipse cx="${f[1]}" cy="${f[2]}" rx="${f[3]}" ry="${f[4]}" fill="${c}"/>`
     : f[0] === 'r' ? `<rect x="${f[1]}" y="${f[2]}" width="${f[3]}" height="${f[4]}" rx="${f[5]}" fill="${c}"/>` : `<path d="${f[1]}" fill="${c}"/>`;
-  const zonas = regs.map(r => { const on = _musc.sel === r.id; return `<g onclick="abrirMusculo('${r.id}')" style="cursor:pointer" opacity="${on ? 1 : .9}">${r.sh.map(f => shape(f, on ? '#ff8a1f' : '#5a606d')).join('')}</g>`; }).join('');
+  const zonas = regs.map(r => { const on = _musc.sel === r.id; return `<g onclick="abrirMusculo('${r.id}')" style="cursor:pointer" opacity="${on ? 1 : .9}">${r.sh.map(f => shape(f, on ? '#d3b36a' : '#5a606d')).join('')}</g>`; }).join('');
   const rot = regs.map(r => {
     const xl = r.l === 'l' ? 8 : 332, xe = r.l === 'l' ? 98 : 242, anc = r.l === 'l' ? 'start' : 'end';
     return `<g onclick="abrirMusculo('${r.id}')" style="cursor:pointer"><line x1="${r.l === 'l' ? 8 : 332}" y1="${r.ly + 4}" x2="${r.l === 'l' ? 94 : 246}" y2="${r.ly + 4}" stroke="#aab" stroke-width="1" opacity=".6"/>
       <line x1="${r.l === 'l' ? 94 : 246}" y1="${r.ly + 4}" x2="${r.ax}" y2="${r.ay}" stroke="#aab" stroke-width="1" opacity=".6"/><circle cx="${r.ax}" cy="${r.ay}" r="3" fill="#fff"/>
-      <text x="${xl}" y="${r.ly}" text-anchor="${anc}" font-size="13" font-weight="700" fill="${_musc.sel === r.id ? '#ff8a1f' : '#e8eaf0'}" font-family="DM Sans,sans-serif">${r.t}</text></g>`;
+      <text x="${xl}" y="${r.ly}" text-anchor="${anc}" font-size="13" font-weight="700" fill="${_musc.sel === r.id ? '#d3b36a' : '#e8eaf0'}" font-family="DM Sans,sans-serif">${r.t}</text></g>`;
   }).join('');
   return `<svg viewBox="0 0 340 480" style="width:100%;max-width:380px;display:block;margin:0 auto"><g fill="${base}">${sil}</g>${zonas}${rot}
     <text x="332" y="470" text-anchor="end" font-size="13" font-weight="700" fill="#e8eaf0" text-decoration="underline" onclick="abrirMusculo('cardio')" style="cursor:pointer" font-family="DM Sans,sans-serif">Cardio</text></svg>`;
@@ -5513,7 +5559,7 @@ function abrirMapaCorpo() {
       </div>
       <div style="padding:0 14px 10px"><input id="musc-q" class="form-input" type="search" placeholder="🔍 Pesquisar exercício ou músculo" oninput="_musc.q=this.value;_musc.sel=null;renderMusc()" autocomplete="off" style="margin:0"/></div>
       <div id="musc-corpo" style="flex:1;overflow-y:auto;padding:0 14px 90px"></div>
-      <div id="musc-girar" style="position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px)"><button onclick="_musc.lado=_musc.lado==='f'?'c':'f';renderMusc()" style="background:#ff8a1f;color:#fff;border:none;border-radius:28px;padding:14px 22px;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)">🔄 Girar</button></div>
+      <div id="musc-girar" style="position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px)"><button onclick="_musc.lado=_musc.lado==='f'?'c':'f';renderMusc()" style="background:#d3b36a;color:#fff;border:none;border-radius:28px;padding:14px 22px;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)">🔄 Girar</button></div>
     </div>`);
   renderMusc();
 }
@@ -5547,7 +5593,7 @@ function renderMusc() {
   else { const r = exDoMusculo(_musc.sel); titulo = r.t; lista = r.lista; }
   window._muscLista = lista;
   document.getElementById('musc-titulo').textContent = titulo;
-  box.innerHTML = `<button onclick="_musc.sel=null;_musc.q='';document.getElementById('musc-q').value='';renderMusc()" style="background:none;border:none;color:#ff8a1f;font-weight:700;font-size:14px;padding:4px 0 10px;cursor:pointer;font-family:inherit">‹ Voltar ao corpo</button><div id="musc-lista"></div>`;
+  box.innerHTML = `<button onclick="_musc.sel=null;_musc.q='';document.getElementById('musc-q').value='';renderMusc()" style="background:none;border:none;color:#d3b36a;font-weight:700;font-size:14px;padding:4px 0 10px;cursor:pointer;font-family:inherit">‹ Voltar ao corpo</button><div id="musc-lista"></div>`;
   renderMuscLista();
 }
 function renderMuscLista() {
@@ -5639,10 +5685,10 @@ function renderAlunoView() {
     <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:24px;margin-bottom:4px">Treino de ${e2(t.n)}</div>
     ${t.g ? `<div style="font-size:13px;color:var(--text2);margin-bottom:4px">🎯 ${e2(t.g)}</div>` : ''}
     ${t.u ? `<div style="font-size:11.5px;color:var(--text3);margin-bottom:16px">Atualizado em ${t.u.split('-').reverse().join('/')}</div>` : ''}
-    <div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:16px;padding-bottom:4px">${t.d.map(x => `<button onclick="avDia('${x.l}')" style="flex-shrink:0;border:1px solid ${x.l === d.l ? 'var(--accent)' : 'var(--border)'};background:${x.l === d.l ? 'var(--accent)' : 'var(--card)'};color:${x.l === d.l ? '#fff' : 'var(--text2)'};border-radius:20px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit">${x.l}${x.t ? ' · ' + e2(x.t) : ''}</button>`).join('')}</div>
+    <div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:16px;padding-bottom:4px">${t.d.map(x => `<button onclick="avDia('${x.l}')" style="flex-shrink:0;border:1px solid ${x.l === d.l ? 'var(--accent)' : 'var(--border)'};background:${x.l === d.l ? 'var(--accent)' : 'var(--card)'};color:${x.l === d.l ? 'var(--accent-text)' : 'var(--text2)'};border-radius:20px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit">${x.l}${x.t ? ' · ' + e2(x.t) : ''}</button>`).join('')}</div>
     ${d.e.map((x, i) => { const ok = feitos.includes(i); return `<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:10px;opacity:${ok ? .55 : 1}">
       <div style="display:flex;align-items:flex-start;gap:12px">
-        <button onclick="avMarcar('${d.l}',${i})" aria-label="Marcar como feito" style="width:30px;height:30px;border-radius:50%;border:2px solid ${ok ? 'var(--accent)' : 'var(--border2,var(--border))'};background:${ok ? 'var(--accent)' : 'transparent'};color:#fff;font-size:16px;cursor:pointer;flex-shrink:0;margin-top:1px">${ok ? '✓' : ''}</button>
+        <button onclick="avMarcar('${d.l}',${i})" aria-label="Marcar como feito" style="width:30px;height:30px;border-radius:50%;border:2px solid ${ok ? 'var(--accent)' : 'var(--border2,var(--border))'};background:${ok ? 'var(--accent)' : 'transparent'};color:var(--accent-text);font-size:16px;cursor:pointer;flex-shrink:0;margin-top:1px">${ok ? '✓' : ''}</button>
         <div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px;${ok ? 'text-decoration:line-through;' : ''}">${i + 1}. ${e2(x[0])}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><span class="badge badge-blue">${e2(x[1])} séries</span><span class="badge badge-blue">${e2(x[2])} reps</span>${x[3] && x[3] !== '0' ? `<span class="badge badge-gray">⏱ ${e2(x[3])}s descanso</span>` : ''}${x[4] ? `<span class="badge badge-gray">🏋 ${e2(x[4])} kg</span>` : ''}</div>
           ${x[5] ? `<div style="font-size:12.5px;color:var(--text2);margin-top:8px">📝 ${e2(x[5])}</div>` : ''}</div></div>

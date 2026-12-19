@@ -57,7 +57,7 @@ const APP_VERSION = '2026.08.08-receitas-detalhe';
 const SYNC_KEYS = new Set([
   'fp_attendance', 'fp_schedule', 'fp_notas_rapidas', 'fp_aulas_repor',
   'fp_falta_motivos', 'fp_lista_espera', 'fp_horario_trabalho',
-  'fp_mvp_fases', 'fp_dash_hist', 'fp_receitas_log', 'fp_extratos', 'fp_recibo_cfg', 'fp_recibos', 'fp_pix_cfg', 'fp_artigos_fav', 'fp_ex_custom', 'fp_ex_media',
+  'fp_mvp_fases', 'fp_dash_hist', 'fp_receitas_log', 'fp_extratos', 'fp_recibo_cfg', 'fp_recibos', 'fp_pix_cfg', 'fp_artigos_fav', 'fp_ex_custom', 'fp_ex_media', 'fp_entradas',
   'fp_cartao_contato', 'fp_contas_pagar', 'fp_planejamento',
 ]);
 
@@ -68,7 +68,7 @@ const SYNC_KEYS = new Set([
 const SYNC_DEFAULTS = {
   fp_attendance: {}, fp_schedule: {}, fp_notas_rapidas: [], fp_aulas_repor: [],
   fp_falta_motivos: {}, fp_lista_espera: [], fp_horario_trabalho: null,
-  fp_mvp_fases: {}, fp_dash_hist: {}, fp_receitas_log: [], fp_extratos: {}, fp_recibo_cfg: {}, fp_recibos: {}, fp_pix_cfg: {}, fp_artigos_fav: [], fp_ex_custom: [], fp_ex_media: {},
+  fp_mvp_fases: {}, fp_dash_hist: {}, fp_receitas_log: [], fp_extratos: {}, fp_recibo_cfg: {}, fp_recibos: {}, fp_pix_cfg: {}, fp_artigos_fav: [], fp_ex_custom: [], fp_ex_media: {}, fp_entradas: [],
   fp_cartao_contato: '', fp_contas_pagar: [], fp_planejamento: [],
 };
 
@@ -86,6 +86,7 @@ function applyKeyToMemory(key, value) {
   if (key === 'fp_planejamento')   planejamentoItems  = value || [];
   if (key === 'fp_receitas_log')   receitasLog        = value || [];
   if (key === 'fp_extratos')       extratosMes        = value || {};
+  if (key === 'fp_entradas')       entradasExtra      = value || [];
 }
 
 const _syncTimers = {};
@@ -1939,6 +1940,16 @@ html:not(.light-mode) #topbar-logo-img{background:#fff;border-radius:8px;padding
 
       <!-- Cards de resumo -->
       <div id="dash-summary" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px"></div>
+
+      <!-- Entradas por categoria -->
+      <div class="card" style="margin-bottom:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+          <div class="card-title" style="margin:0">💰 Entradas por categoria</div>
+          <button class="btn btn-primary btn-sm" onclick="abrirNovaEntrada()">➕ Nova entrada</button>
+        </div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.5">Separe de onde vem o dinheiro: alunos, casa alugada, investimento, renda extra…</div>
+        <div id="entradas-box"></div>
+      </div>
 
       <!-- Contas a Pagar -->
       <div class="card" style="margin-bottom:14px">
@@ -4275,9 +4286,13 @@ function gerarResumoMes(key, label) {
   students.forEach(s => Object.entries(attendanceData[s.id] || {}).forEach(([k, v]) => {
     if (k.startsWith(key)) { if (v === 'present') pres++; else if (v === 'absent') falt++; }
   }));
-  let msg = `📊 *Resumo de ${label}/${ano}*\n\n💰 Recebido: ${fmtMoeda(f.recebido)}\n🧾 Gastos: ${fmtMoeda(f.custos)}\n✅ Saldo: ${fmtMoeda(f.saldo)}\n`;
+  let msg = `📊 *Resumo de ${label}/${ano}*\n\n💰 Alunos: ${fmtMoeda(f.recebido)}\n${f.totalExtras ? '➕ Outras entradas: ' + fmtMoeda(f.totalExtras) + '\n' : ''}🧾 Gastos: ${fmtMoeda(f.custos)}\n✅ Saldo: ${fmtMoeda(f.saldo)}\n`;
   if (f.receitas.length) {
     msg += `\n👥 *Pagamentos (${f.receitas.length})*\n` + f.receitas.map(r => `   • ${r.studentName.split(' ')[0]} — ${fmtMoeda(parseFloat(r.valor || 0))}`).join('\n') + '\n';
+  }
+  if (f.extras.length) {
+    const porCat = {}; f.extras.forEach(e => porCat[e.cat] = (porCat[e.cat] || 0) + (parseFloat(e.valor) || 0));
+    msg += `\n💼 *Outras entradas*\n` + Object.entries(porCat).map(([c, v]) => `   • ${c} — ${fmtMoeda(v)}`).join('\n') + '\n';
   }
   msg += `\n🏋️ Aulas realizadas: ${pres}\n❌ Faltas: ${falt}`;
   const atrasados = students.filter(s => payInfo(s)?.atrasado).length;
@@ -5681,7 +5696,9 @@ function mesFin(key) {
   const fechado = key < curKey && !!snap;
   const gastos = fechado && snap.gastos ? snap.gastos : gastosDoMes(key);
   const custos = gastos.reduce((a,g) => a + g.valor, 0);
-  return { key, recebido, custos, saldo: recebido - custos, gastos, receitas, origem, fechado };
+  const extras = entradasDoMes(key);
+  const totalExtras = extras.reduce((a, e) => a + (parseFloat(e.valor) || 0), 0);
+  return { key, recebido, custos, saldo: recebido + totalExtras - custos, gastos, receitas, origem, fechado, extras, totalExtras };
 }
 // Guarda o extrato do mês atual; quando o mês vira, esse registro fica congelado.
 function salvarExtratoAtual() {
@@ -5698,19 +5715,19 @@ function renderMesAMes(year) {
   if (!el) return;
   const now = new Date();
   const ate = year === now.getFullYear() ? now.getMonth() : (year < now.getFullYear() ? 11 : 11);
-  let tr = 0, tc = 0, rows = '';
+  let tr = 0, tc = 0, tx = 0, rows = '';
   for (let mi = 0; mi <= ate; mi++) {
     const key = `${year}-${String(mi+1).padStart(2,'0')}`;
     const f = mesFin(key);
-    tr += f.recebido; tc += f.custos;
+    tr += f.recebido; tc += f.custos; tx += f.totalExtras;
     const cur = year === now.getFullYear() && mi === now.getMonth();
     rows += `<tr class="mes-row ${cur?'mes-cur':''}" onclick="abrirDetalheMes('${key}','${MONTHS_SHORT[mi]}')">
-      <td style="font-weight:700">${MONTHS_SHORT[mi]}</td><td>${fmtRS(f.recebido)}</td><td style="color:var(--text3)">${fmtRS(f.custos)}</td>
+      <td style="font-weight:700">${MONTHS_SHORT[mi]}</td><td>${fmtRS(f.recebido)}</td><td style="color:var(--text2)">${f.totalExtras ? fmtRS(f.totalExtras) : '—'}</td><td style="color:var(--text3)">${fmtRS(f.custos)}</td>
       <td style="font-weight:700;color:${f.saldo>=0?'var(--accent)':'var(--red)'}">${fmtRS(f.saldo)}</td></tr>`;
   }
-  const ts = tr - tc;
-  el.innerHTML = `<table class="mes-table"><thead><tr><th>Mês</th><th>Recebido</th><th>Custos</th><th>Lucro</th></tr></thead><tbody>${rows}
-    <tr><td style="font-weight:800">Total ${year}</td><td style="font-weight:800">${fmtRS(tr)}</td><td style="font-weight:800">${fmtRS(tc)}</td><td style="font-weight:800;color:${ts>=0?'var(--accent)':'var(--red)'}">${fmtRS(ts)}</td></tr></tbody></table>`;
+  const ts = tr + tx - tc;
+  el.innerHTML = `<table class="mes-table"><thead><tr><th>Mês</th><th>Alunos</th><th>Outras</th><th>Custos</th><th>Lucro</th></tr></thead><tbody>${rows}
+    <tr><td style="font-weight:800">Total ${year}</td><td style="font-weight:800">${fmtRS(tr)}</td><td style="font-weight:800">${fmtRS(tx)}</td><td style="font-weight:800">${fmtRS(tc)}</td><td style="font-weight:800;color:${ts>=0?'var(--accent)':'var(--red)'}">${fmtRS(ts)}</td></tr></tbody></table>`;
 }
 
 function schedTimesLabel(sc) {
@@ -8205,6 +8222,103 @@ function registrarReceita(studentId, studentName, valor, mesKey) {
   clearTimeout(_syncTimers.fp_receitas_log); flushSyncKey('fp_receitas_log'); // ação crítica — não espera debounce
 }
 
+
+// ══════════════════════════════════════════
+// 💰 ENTRADAS POR CATEGORIA
+// ══════════════════════════════════════════
+let entradasExtra = JSON.parse(localStorage.getItem('fp_entradas') || '[]');
+function saveEntradas() { localStorage.setItem('fp_entradas', JSON.stringify(entradasExtra)); clearTimeout(_syncTimers.fp_entradas); flushSyncKey('fp_entradas'); }
+const CATS_ENTRADA = [['Aluno (avulso)', '🧑‍🏫'], ['Casa alugada', '🏠'], ['Investimento', '📈'], ['Renda extra', '✨'], ['Outros', '💼']];
+function catEmoji(c) { const f = CATS_ENTRADA.find(x => x[0] === c); return f ? f[1] : (c === 'Alunos (mensalidades)' ? '👥' : '💰'); }
+function entradasDoMes(key) {
+  return (entradasExtra || []).filter(e => e.mes === key || (e.recorrente && e.mes <= key));
+}
+let _entMes = null;
+function entMesAtual() { return _entMes || chaveMesAno(new Date()); }
+function entMesNav(d) {
+  const [a, m] = entMesAtual().split('-').map(Number);
+  const dt = new Date(a, m - 1 + d, 1);
+  _entMes = chaveMesAno(dt); renderEntradas();
+}
+function renderEntradas() {
+  const box = document.getElementById('entradas-box'); if (!box) return;
+  const key = entMesAtual(), [a, m] = key.split('-').map(Number);
+  const f = mesFin(key);
+  const porCat = {};
+  f.extras.forEach(e => porCat[e.cat] = (porCat[e.cat] || 0) + (parseFloat(e.valor) || 0));
+  const linhas = [['Alunos (mensalidades)', f.recebido]].concat(Object.entries(porCat).sort((x, y) => y[1] - x[1]));
+  const total = linhas.reduce((t, l) => t + l[1], 0), max = Math.max(...linhas.map(l => l[1]), 1);
+  box.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <button class="btn btn-ghost btn-sm" onclick="entMesNav(-1)">‹</button>
+      <div style="font-weight:700;font-size:14px">${MONTHS_FULL[m - 1]} ${a}</div>
+      <button class="btn btn-ghost btn-sm" onclick="entMesNav(1)">›</button></div>
+    <div style="background:var(--accent-dim);border:1px solid var(--accent-mid);border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:12px;color:var(--text2)">Total que entrou</span><b style="font-family:'Syne',sans-serif;font-size:18px;color:var(--accent)">${fmtMoeda(total)}</b></div>
+    ${linhas.map(([c, v]) => `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><span>${catEmoji(c)} ${_esc(c)}</span><b>${fmtMoeda(v)}${total ? ` <span style="font-weight:500;color:var(--text3);font-size:11px">${Math.round(v / total * 100)}%</span>` : ''}</b></div>
+      <div style="height:7px;border-radius:5px;background:var(--card2);overflow:hidden"><div style="height:100%;width:${Math.round(v / max * 100)}%;background:var(--accent);border-radius:5px"></div></div></div>`).join('')}
+    ${f.extras.length ? `<div style="font-size:10.5px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin:14px 0 4px">Lançamentos do mês</div>` + f.extras.map(e => `<div style="display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border)">
+        <span style="font-size:18px">${catEmoji(e.cat)}</span>
+        <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px">${_esc(e.cat)}${e.recorrente ? ' <span style="font-size:10px;color:var(--text3)">🔁 todo mês</span>' : ''}</div><div style="font-size:11px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(e.desc || '')}${e.desc ? ' · ' : ''}${e.data ? e.data.split('-').reverse().join('/') : ''}</div></div>
+        <b style="color:var(--accent);font-size:13px">${fmtMoeda(parseFloat(e.valor) || 0)}</b>
+        <button onclick="excluirEntrada('${e.id}')" style="background:none;border:none;color:var(--text3);font-size:15px;cursor:pointer;padding:2px">🗑️</button></div>`).join('')
+      : `<div style="text-align:center;font-size:12px;color:var(--text3);padding:10px 0">Nenhuma outra entrada neste mês.</div>`}`;
+}
+let _entCat = 'Casa alugada';
+function abrirNovaEntrada() {
+  document.querySelectorAll('#ent-overlay').forEach(e => e.remove());
+  _entCat = 'Casa alugada';
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="ent-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:350;display:flex;align-items:flex-end;backdrop-filter:blur(4px)" onclick="if(event.target===this)this.remove()">
+      <div style="background:var(--surface);border:1px solid var(--border2);border-radius:22px 22px 0 0;padding:20px 16px calc(env(safe-area-inset-bottom,0px) + 20px);width:100%;max-height:92vh;overflow-y:auto;animation:slideUp .28s ease">
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:17px;margin-bottom:12px">➕ Nova entrada de dinheiro</div>
+        <div class="form-label">Categoria</div>
+        <div id="ent-cats" class="hr-chips" style="flex-wrap:wrap;overflow:visible;margin-bottom:6px"></div>
+        <div style="display:flex;gap:8px;margin-bottom:12px"><input class="form-input" id="ent-nova-cat" placeholder="Ou crie outra categoria" style="flex:1;margin:0"/><button class="btn btn-ghost" onclick="entNovaCat()">Criar</button></div>
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <div style="flex:1"><div class="form-label">Valor (R$)</div><input class="form-input" id="ent-valor" type="number" step="0.01" inputmode="decimal" placeholder="0,00" style="margin:0"/></div>
+          <div style="flex:1"><div class="form-label">Data</div><input class="form-input" id="ent-data" type="date" value="${dateKey(new Date())}" style="margin:0"/></div></div>
+        <div class="form-label">Descrição (opcional)</div><input class="form-input" id="ent-desc" placeholder="Ex.: aluguel apto Meireles" style="margin-bottom:12px"/>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2);margin-bottom:6px;cursor:pointer"><input type="checkbox" id="ent-rec" style="width:16px;height:16px"/> 🔁 Repete todo mês (ex.: aluguel)</label>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:14px;line-height:1.4">As mensalidades marcadas como pagas já entram sozinhas em “Alunos”. Use “Aluno (avulso)” só para aula experimental, avulsa ou pagamento fora do controle de mensalidade.</div>
+        <button class="btn btn-primary btn-full" style="padding:14px" onclick="salvarEntrada()">Salvar entrada</button>
+      </div></div>`);
+  renderEntCats();
+}
+function entCategorias() {
+  const base = CATS_ENTRADA.map(c => c[0]);
+  (entradasExtra || []).forEach(e => { if (e.cat && !base.includes(e.cat)) base.push(e.cat); });
+  if (_entCat && !base.includes(_entCat)) base.push(_entCat);
+  return base;
+}
+function renderEntCats() {
+  const el = document.getElementById('ent-cats'); if (!el) return;
+  el.innerHTML = entCategorias().map(c => `<button class="hr-chip ${c === _entCat ? 'on' : ''}" onclick="_entCat=decodeURIComponent('${encodeURIComponent(c)}');renderEntCats()">${catEmoji(c)} ${_esc(c)}</button>`).join('');
+}
+function entNovaCat() {
+  const v = document.getElementById('ent-nova-cat').value.trim();
+  if (!v) return;
+  _entCat = v.charAt(0).toUpperCase() + v.slice(1); document.getElementById('ent-nova-cat').value = ''; renderEntCats();
+}
+function salvarEntrada() {
+  const valor = parseFloat(document.getElementById('ent-valor').value);
+  if (!valor || valor <= 0) { toast('⚠️ Informe o valor'); return; }
+  const data = document.getElementById('ent-data').value || dateKey(new Date());
+  entradasExtra.push({ id: uid(), cat: _entCat, desc: document.getElementById('ent-desc').value.trim(), valor, data, mes: data.slice(0, 7), recorrente: document.getElementById('ent-rec').checked });
+  saveEntradas();
+  document.getElementById('ent-overlay')?.remove();
+  _entMes = data.slice(0, 7);
+  renderEntradas(); try { renderMesAMes(parseInt(document.getElementById('dash-year-sel')?.value) || new Date().getFullYear()); } catch(e) {}
+  toast('✅ Entrada registrada em ' + _entCat);
+}
+async function excluirEntrada(id) {
+  const e = entradasExtra.find(x => x.id === id); if (!e) return;
+  const ok = await showConfirm('🗑', 'Remover esta entrada?', e.recorrente ? 'Como ela repete todo mês, será removida de todos os meses.' : 'O lançamento será removido.', 'Remover');
+  if (!ok) return;
+  entradasExtra = entradasExtra.filter(x => x.id !== id); saveEntradas(); renderEntradas();
+  try { renderMesAMes(parseInt(document.getElementById('dash-year-sel')?.value) || new Date().getFullYear()); } catch(e2) {}
+  toast('🗑️ Entrada removida');
+}
+
 // ══════════════════════════════════════════
 // 📋 Resumo Rápido do Negócio
 // ══════════════════════════════════════════
@@ -8255,6 +8369,7 @@ function renderResumoRapidoNegocio() {
 
 function renderDashboard() {
   renderResumoRapidoNegocio();
+  try { renderEntradas(); } catch(e) {}
   renderContasPagar();
   const now = new Date();
   const thisYear = now.getFullYear();
@@ -8459,8 +8574,9 @@ function abrirDetalheMes(key, label) {
       <div style="background:var(--surface);border:1px solid var(--border2);border-radius:22px 22px 0 0;padding:22px 16px calc(env(safe-area-inset-bottom,0px) + 22px);width:100%;max-height:85vh;overflow-y:auto;animation:slideUp .28s ease">
         <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px;margin-bottom:2px">🧾 Extrato — ${labelCompleto}</div>
         <div style="font-size:11.5px;color:var(--text3);margin-bottom:14px">${origemTxt}${f.fechado?' · 🔒 gastos salvos':''}</div>
-        <div style="display:flex;gap:8px">${card('Recebido', f.recebido, 'var(--accent)')}${card('Gastos', f.custos, 'var(--red)')}${card('Saldo', f.saldo, f.saldo>=0?'var(--accent)':'var(--red)')}</div>
+        <div style="display:flex;gap:8px">${card('Alunos', f.recebido, 'var(--accent)')}${f.totalExtras ? card('Outras', f.totalExtras, 'var(--accent)') : ''}${card('Gastos', f.custos, 'var(--red)')}${card('Saldo', f.saldo, f.saldo>=0?'var(--accent)':'var(--red)')}</div>
         ${sub('Pagamentos recebidos ('+itens.length+')')}${recHtml}
+        ${f.extras.length ? sub('Outras entradas (' + f.extras.length + ')') + f.extras.map(e => `<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px"><span>${catEmoji(e.cat)} <b>${_esc(e.cat)}</b>${e.desc ? ' · ' + _esc(e.desc) : ''}${e.recorrente ? ' <span style="font-size:10px;color:var(--text3)">🔁</span>' : ''}</span><b style="color:var(--accent)">${fmtMoeda(parseFloat(e.valor) || 0)}</b></div>`).join('') : ''}
         ${sub('Gastos do mês')}${gastoHtml}
         <button class="btn btn-primary btn-full btn-sm" style="margin-top:16px" onclick="gerarResumoMes('${key}','${label}')">📤 Enviar resumo do mês por WhatsApp</button>
         <button class="btn btn-outline btn-full btn-sm" style="margin-top:8px" onclick="closeDetalheMes(); editarMesHistorico('${key}','${label}')">✏️ Editar valor recebido do mês</button>

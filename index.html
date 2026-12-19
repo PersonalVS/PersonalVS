@@ -57,7 +57,7 @@ const APP_VERSION = '2026.08.08-receitas-detalhe';
 const SYNC_KEYS = new Set([
   'fp_attendance', 'fp_schedule', 'fp_notas_rapidas', 'fp_aulas_repor',
   'fp_falta_motivos', 'fp_lista_espera', 'fp_horario_trabalho',
-  'fp_mvp_fases', 'fp_dash_hist', 'fp_receitas_log', 'fp_extratos', 'fp_recibo_cfg', 'fp_recibos', 'fp_pix_cfg', 'fp_artigos_fav', 'fp_ex_custom',
+  'fp_mvp_fases', 'fp_dash_hist', 'fp_receitas_log', 'fp_extratos', 'fp_recibo_cfg', 'fp_recibos', 'fp_pix_cfg', 'fp_artigos_fav', 'fp_ex_custom', 'fp_ex_media',
   'fp_cartao_contato', 'fp_contas_pagar', 'fp_planejamento',
 ]);
 
@@ -68,7 +68,7 @@ const SYNC_KEYS = new Set([
 const SYNC_DEFAULTS = {
   fp_attendance: {}, fp_schedule: {}, fp_notas_rapidas: [], fp_aulas_repor: [],
   fp_falta_motivos: {}, fp_lista_espera: [], fp_horario_trabalho: null,
-  fp_mvp_fases: {}, fp_dash_hist: {}, fp_receitas_log: [], fp_extratos: {}, fp_recibo_cfg: {}, fp_recibos: {}, fp_pix_cfg: {}, fp_artigos_fav: [], fp_ex_custom: [],
+  fp_mvp_fases: {}, fp_dash_hist: {}, fp_receitas_log: [], fp_extratos: {}, fp_recibo_cfg: {}, fp_recibos: {}, fp_pix_cfg: {}, fp_artigos_fav: [], fp_ex_custom: [], fp_ex_media: {},
   fp_cartao_contato: '', fp_contas_pagar: [], fp_planejamento: [],
 };
 
@@ -3273,7 +3273,7 @@ function renderExerciseArea(s) {
         ? `<div style="text-align:center;padding:28px 0;color:var(--text3)"><div style="font-size:34px;margin-bottom:8px">💪</div><p style="font-size:13px">Nenhum exercício.<br>Toque em <strong>+ Adicionar exercício</strong>.</p></div>`
         : exs.map((ex,i) => `<div class="ex-item">
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
-            <div style="min-width:0"><div style="font-size:10.5px;font-weight:800;letter-spacing:.8px;color:var(--accent);text-transform:uppercase">${_esc(ex.muscle || 'Exercício')}</div><div class="ex-name" style="margin-top:2px">${_esc(ex.name)}</div></div>
+            <div style="display:flex;gap:10px;min-width:0;align-items:center">${thumbEx(ex.name, 54)}<div style="min-width:0"><div style="font-size:10.5px;font-weight:800;letter-spacing:.8px;color:var(--accent);text-transform:uppercase">${_esc(ex.muscle || 'Exercício')}</div><div class="ex-name" style="margin-top:2px;margin-bottom:0">${_esc(ex.name)}</div></div></div>
             <div style="display:flex;gap:6px;flex-shrink:0">
               ${i>0?`<button class="icon-btn" onclick="moveEx('${activeDay}',${i},-1)">↑</button>`:''}
               ${i<exs.length-1?`<button class="icon-btn" onclick="moveEx('${activeDay}',${i},1)">↓</button>`:''}
@@ -3296,7 +3296,7 @@ function renderExerciseArea(s) {
         ? `<div style="text-align:center;padding:28px 0;color:var(--text3)"><div style="font-size:34px;margin-bottom:8px">📋</div><p style="font-size:13px">Nenhum exercício.</p></div>`
         : exs.map((ex,i) => `<div class="view-ex"><div class="view-num">${i+1}</div>
           <div style="flex:1;min-width:0">
-            <div style="font-weight:700;font-size:15px;margin-bottom:6px">${_esc(ex.name)}</div>
+            <div style="display:flex;gap:10px;align-items:center;margin-bottom:6px">${imgDoEx(ex.name) ? thumbEx(ex.name, 54) : ''}<div style="font-weight:700;font-size:15px">${_esc(ex.name)}</div></div>
             <div class="ex-meta"><span class="badge badge-blue">${_esc(ex.sets)} séries</span><span class="badge badge-blue">${_esc(ex.reps)} reps</span><span class="badge badge-gray">⏱ ${_esc(ex.rest)}s</span>${ex.load?`<span class="badge badge-gray">🏋 ${_esc(ex.load)} kg</span>`:''}${ex.muscle?`<span class="badge badge-green">${_esc(ex.muscle)}</span>`:''}</div>
             ${ex.obs?`<div class="ex-obs" style="margin-top:7px">📝 ${_esc(ex.obs)}</div>`:''}
             ${ex.media&&ex.media.length?mediaThumbs(ex.media,ex.id,false):''}
@@ -3982,12 +3982,15 @@ function renderAgendaHora() {
 
   const now = new Date();
   const todayKey = dateKey(now);
-  const week = getWeekDates(now);
+  const w1 = getWeekDates(now);
+  const prox = new Date(w1[0]); prox.setDate(prox.getDate() + 7);
+  const week = w1.concat(getWeekDates(prox));   // semana atual + semana seguinte (14 dias)
   if (!agendaHoraDk || !week.some(d => dateKey(d) === agendaHoraDk)) agendaHoraDk = todayKey;
   const doDia = d => students.filter(s => scheduleData[s.id]?.scheduledDays?.includes(d.getDay()));
-  const chips = week.map(d => {
-    const dk = dateKey(d);
-    return `<button class="hr-chip ${dk===agendaHoraDk?'on':''}" onclick="setAgendaHoraDk('${dk}')">${DAY_NAMES_SHORT[d.getDay()]} ${doDia(d).length}</button>`;
+  const chips = week.map((d, i) => {
+    const dk = dateKey(d), n = doDia(d).length;
+    const sep = i === 7 ? '<span style="flex-shrink:0;align-self:center;font-size:10px;color:var(--text3);padding:0 4px;text-transform:uppercase;letter-spacing:.5px">próx. semana ›</span>' : '';
+    return sep + `<button class="hr-chip ${dk===agendaHoraDk?'on':''}" onclick="setAgendaHoraDk('${dk}')" style="line-height:1.25;padding:7px 12px;text-align:center"><span style="display:block;font-size:11px;opacity:.85">${DAY_NAMES_SHORT[d.getDay()]}${dk===todayKey?' •':''}</span><span style="display:block;font-size:14px">${d.getDate()}</span><span style="display:block;font-size:10.5px;opacity:.8">${n} aluno${n!==1?'s':''}</span></button>`;
   }).join('');
   const sel = week.find(d => dateKey(d) === agendaHoraDk);
   const lista = doDia(sel).sort((a,b) => (getTimeForDay(scheduleData[a.id], sel.getDay())||'99:99').localeCompare(getTimeForDay(scheduleData[b.id], sel.getDay())||'99:99'));
@@ -4011,6 +4014,8 @@ function renderAgendaHora() {
     <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:12px;color:var(--text2);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px">${titulo}</div>
     ${rows}
     <div style="font-size:11px;color:var(--text3);text-align:center">Toque num aluno para marcar presença</div>`;
+  const on = hc.querySelector('.hr-chip.on');
+  if (on && on.parentElement) { const bx = on.parentElement; bx.scrollLeft = Math.max(0, on.offsetLeft - bx.clientWidth / 2 + on.offsetWidth / 2); }
 }
 
 // ══════════════════════════════════════════
@@ -4723,7 +4728,8 @@ function buscarGeral(q) {
     <div onclick="${ir}" style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer"><span style="font-size:18px">${ic}</span>
     <div style="min-width:0"><div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(tit)}</div>${sub ? `<div style="font-size:11px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(sub)}</div>` : ''}</div></div>${extra || ''}</div>`;
   const telas = BUSCA_TELAS.filter(t => !n || _norm(t.t + ' ' + t.k).includes(n));
-  if (!n) { box.innerHTML = grupo('Atalhos', telas.map(t => linha(t.i, t.t, '', `buscaIr(&quot;${t.a}&quot;)`))); return; }
+  const mapa = `<div onclick="abrirMapaCorpo()" style="display:flex;align-items:center;gap:12px;background:var(--accent-dim);border:1px solid var(--accent-mid);border-radius:14px;padding:13px 14px;margin-bottom:6px;cursor:pointer"><span style="font-size:26px">🧍</span><div><div style="font-weight:800;font-size:14px;color:var(--accent)">Buscar exercício por músculo</div><div style="font-size:11.5px;color:var(--text2)">Toque no mapa do corpo e veja os exercícios</div></div></div>`;
+  if (!n) { box.innerHTML = mapa + grupo('Atalhos', telas.map(t => linha(t.i, t.t, '', `buscaIr(&quot;${t.a}&quot;)`))); return; }
   const als = students.filter(s => _norm([s.name, s.goal, s.obs, (s.tags || []).join(' ')].join(' ')).includes(n)).slice(0, 8)
     .map(s => linha('👤', s.name, s.goal || (s.valor ? fmtMoeda(parseFloat(s.valor)) + ' / mês' : ''), `buscaIr(&quot;showStudentDetail('${s.id}')&quot;)`,
       `<button class="wpp-btn" onclick="fecharBusca();abrirWppMenu('${s.id}')" style="flex-shrink:0">💬</button><button class="wpp-btn" onclick="fecharBusca();abrirRecibo('${s.id}')" style="flex-shrink:0;color:var(--text2);border-color:var(--border);background:var(--card2)">🧾</button>`));
@@ -4734,8 +4740,10 @@ function buscarGeral(q) {
   const plan = planejamentoItems.filter(p => _norm((p.titulo || '') + ' ' + (p.descricao || '')).includes(n)).slice(0, 5)
     .map(p => linha('🗒️', p.titulo, p.descricao || '', `buscaIr(&quot;showNav('planejamento')&quot;)`));
   const art = `<div onclick="buscaIr(&quot;showNav('artigos');setTimeout(()=>{document.getElementById('art-q').value=${_esc(JSON.stringify(q.trim())).replace(/"/g, '&quot;')};buscarArtigos();},50)&quot;)" style="background:var(--accent-dim);border:1px solid var(--accent-mid);border-radius:12px;padding:11px 13px;margin-top:14px;cursor:pointer;font-size:13px;font-weight:700;color:var(--accent)">📚 Buscar “${_esc(q.trim())}” em artigos científicos ›</div>`;
-  const vazio = !(als.length + pags.length + contas.length + plan.length + telas.length);
-  box.innerHTML = grupo('Alunos', als) + grupo('Telas', telas.map(t => linha(t.i, t.t, '', `buscaIr(&quot;${t.a}&quot;)`))) + grupo('Pagamentos', pags) + grupo('Contas a pagar', contas) + grupo('Planejamento', plan)
+  const musc = GRUPOS_EX.filter(g => g !== 'Todos' && _norm(g).includes(n)).map(g => linha('💪', 'Exercícios de ' + g, 'Ver no mapa de músculos', `buscaIr(&quot;abrirMapaCorpo();_musc.q='${g}';document.getElementById('musc-q').value='${g}';renderMusc()&quot;)`));
+  const exs = n.length >= 3 ? catalogoEx().filter(e => _norm(e.n).includes(n)).slice(0, 5).map(e => linha('🏋️', e.n, e.g, `buscaIr(&quot;abrirMapaCorpo();_musc.q=decodeURIComponent('${encodeURIComponent(e.n)}');document.getElementById('musc-q').value=_musc.q;renderMusc()&quot;)`)) : [];
+  const vazio = !(als.length + pags.length + contas.length + plan.length + telas.length + musc.length + exs.length);
+  box.innerHTML = grupo('Músculos', musc) + grupo('Exercícios', exs) + grupo('Alunos', als) + grupo('Telas', telas.map(t => linha(t.i, t.t, '', `buscaIr(&quot;${t.a}&quot;)`))) + grupo('Pagamentos', pags) + grupo('Contas a pagar', contas) + grupo('Planejamento', plan)
     + (vazio ? '<div style="text-align:center;color:var(--text3);font-size:13px;padding:30px 0">Nada encontrado no app.</div>' : '') + art;
 }
 
@@ -5133,7 +5141,7 @@ function salvarCadastroRapido() {
 // ══════════════════════════════════════════
 // BIBLIOTECA DE EXERCÍCIOS (catálogo por grupo muscular)
 // ══════════════════════════════════════════
-const GRUPOS_EX = ['Todos', 'Peito', 'Costas', 'Ombros', 'Bíceps', 'Tríceps', 'Quadríceps', 'Posterior', 'Glúteos', 'Panturrilha', 'Abdômen', 'Cardio', 'Funcional'];
+const GRUPOS_EX = ['Todos', 'Peito', 'Costas', 'Ombros', 'Bíceps', 'Tríceps', 'Quadríceps', 'Posterior', 'Glúteos', 'Panturrilha', 'Abdômen', 'Antebraço', 'Cardio', 'Funcional'];
 const DEF_EX = { c: ['4', '8-10', '90'], i: ['3', '10-12', '60'], t: ['3', '30s', '45'], k: ['1', '20 min', '0'] };
 const CATALOGO_RAW = `
 Peito|Supino reto com barra|c
@@ -5248,6 +5256,14 @@ Abdômen|Dead bug|i
 Abdômen|Bird-dog|i
 Abdômen|Russian twist|i
 Abdômen|Roda abdominal|i
+Antebraço|Rosca de punho (palma para cima)|i
+Antebraço|Rosca de punho inversa|i
+Antebraço|Rosca inversa com barra|i
+Antebraço|Rosca inversa na polia|i
+Antebraço|Pegada isométrica na barra fixa|t
+Abdômen|Rotação com polia (Pallof press)|i
+Abdômen|Flexão lateral de tronco com halter|i
+Costas|Encolhimento escapular na barra|i
 Cardio|Esteira (caminhada)|k
 Cardio|Esteira (corrida)|k
 Cardio|Bicicleta ergométrica|k
@@ -5316,7 +5332,7 @@ function renderSheetEx() {
   const criar = (n && !exato) ? `<button onclick="criarExAdd()" style="width:100%;text-align:left;background:transparent;border:1.5px dashed var(--accent);color:var(--accent);border-radius:14px;padding:14px;font-weight:700;font-size:14px;cursor:pointer;margin-bottom:6px;font-family:inherit">＋ Criar “${_esc(q)}” e adicionar</button>` : '';
   const total = lista.length;
   lista = lista.slice(0, 80);
-  list.innerHTML = criar + lista.map(e => `<div class="sheet-row"><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:15px">${_esc(e.n)}</div><div style="font-size:12px;color:var(--text3);margin-top:2px">${_esc(e.g || 'Sem grupo')}${e.custom ? ' · seu' : ''}</div></div>
+  list.innerHTML = criar + lista.map(e => `<div class="sheet-row">${thumbEx(e.n, 52)}<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:15px">${_esc(e.n)}</div><div style="font-size:12px;color:var(--text3);margin-top:2px">${_esc(e.g || 'Sem grupo')}${e.custom ? ' · seu' : ''}</div></div>
       <button class="sheet-plus ${_sheet.added[e.n] ? 'ok' : ''}" onclick="addExCat(${e.i})">${_sheet.added[e.n] ? '✓' : '+'}</button></div>`).join('')
     + (total > 80 ? `<div style="text-align:center;font-size:12px;color:var(--text3);padding:10px">Mostrando 80 de ${total}. Refine a busca.</div>` : '')
     + (!lista.length && !criar ? '<div style="text-align:center;color:var(--text3);padding:30px 0;font-size:13px">Nenhum exercício neste grupo.</div>' : '');
@@ -5354,6 +5370,189 @@ function criarExAdd() {
 }
 
 // ══════════════════════════════════════════
+// IMAGEM / GIF DO EXERCÍCIO (por nome — vale para todos os alunos)
+// ══════════════════════════════════════════
+function mediaEx() { try { return JSON.parse(localStorage.getItem('fp_ex_media') || '{}') || {}; } catch(e) { return {}; } }
+function imgDoEx(nome) { return mediaEx()[_norm(nome)] || ''; }
+function setImgEx(nome, valor) {
+  const m = mediaEx();
+  if (valor) m[_norm(nome)] = valor; else delete m[_norm(nome)];
+  try { localStorage.setItem('fp_ex_media', JSON.stringify(m)); return true; }
+  catch(e) { toast('⚠️ Sem espaço no aparelho. Use um link em vez de arquivo.', 4000); return false; }
+}
+function thumbEx(nome, tam) {
+  const u = imgDoEx(nome), t = tam || 56;
+  const inner = u ? `<img src="${_esc(u)}" referrerpolicy="no-referrer" loading="lazy" style="width:100%;height:100%;object-fit:contain;background:#fff"/>` : `<span style="font-size:${Math.round(t/2.4)}px;opacity:.55">🏋️</span>`;
+  return `<div onclick="event.stopPropagation();abrirImgEx(decodeURIComponent('${encodeURIComponent(nome)}'))" title="Foto/GIF do exercício" style="width:${t}px;height:${t}px;border-radius:12px;overflow:hidden;flex-shrink:0;background:var(--card2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer">${inner}</div>`;
+}
+function _refreshImgs() {
+  try { renderSheetEx && document.getElementById('sheet-list') && renderSheetEx(); } catch(e) {}
+  try { document.getElementById('musc-lista') && renderMuscLista(); } catch(e) {}
+  const st = students.find(x => x.id === selectedStudentId);
+  if (st && document.getElementById('exercise-area')) { try { renderExerciseArea(st); } catch(e) {} }
+}
+function abrirImgEx(nome) {
+  document.querySelectorAll('#img-overlay').forEach(e => e.remove());
+  const u = imgDoEx(nome);
+  window._imgNome = nome;
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="img-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:480;display:flex;align-items:flex-end" onclick="if(event.target===this)this.remove()">
+      <div style="background:var(--surface);border-radius:22px 22px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 18px);width:100%;max-height:90vh;overflow-y:auto;animation:slideUp .25s ease">
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px;margin-bottom:2px">${_esc(nome)}</div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:12px">Imagem ou GIF que aparece neste exercício para todos os alunos.</div>
+        ${u ? `<div style="height:200px;border-radius:14px;overflow:hidden;background:#fff;margin-bottom:12px;display:flex;align-items:center;justify-content:center"><img src="${_esc(u)}" referrerpolicy="no-referrer" style="max-width:100%;max-height:100%"/></div>` : ''}
+        <input type="file" id="img-file" accept="image/*" style="display:none" onchange="imgArquivoEx(this)"/>
+        <button class="btn btn-primary btn-full" style="padding:13px;margin-bottom:8px" onclick="document.getElementById('img-file').click()">📷 Foto ou GIF do aparelho</button>
+        <div class="form-label" style="margin-top:6px">…ou cole o link de uma imagem/GIF</div>
+        <div style="display:flex;gap:8px"><input class="form-input" id="img-url" placeholder="https://..." style="flex:1;margin:0" value="${u && u.startsWith('http') ? _esc(u) : ''}"/><button class="btn btn-ghost" onclick="imgLinkEx()">Usar</button></div>
+        <div style="font-size:11px;color:var(--text3);margin:8px 0 0;line-height:1.4">💡 Só imagens por <strong>link</strong> aparecem na página que o aluno recebe pelo WhatsApp. Arquivos do aparelho ficam só para você ver na montagem.</div>
+        ${u ? `<button class="btn btn-ghost btn-full" style="margin-top:10px;color:var(--red,#e05)" onclick="setImgEx(window._imgNome,'');document.getElementById('img-overlay').remove();_refreshImgs()">🗑 Remover imagem</button>` : ''}
+      </div></div>`);
+}
+function imgLinkEx() {
+  const v = document.getElementById('img-url').value.trim();
+  if (!/^https?:\/\//i.test(v)) { toast('⚠️ Cole um link que comece com https://'); return; }
+  if (setImgEx(window._imgNome, v)) { document.getElementById('img-overlay')?.remove(); _refreshImgs(); toast('✅ Imagem salva'); }
+}
+function imgArquivoEx(inp) {
+  const f = inp.files && inp.files[0];
+  if (!f) return;
+  const nome = window._imgNome;
+  const rd = new FileReader();
+  rd.onerror = () => toast('⚠️ Não consegui ler o arquivo');
+  rd.onload = () => {
+    const fim = (d) => { if (setImgEx(nome, d)) { document.getElementById('img-overlay')?.remove(); _refreshImgs(); toast('✅ Imagem salva'); } };
+    if (/gif$/i.test(f.type)) {
+      if (f.size > 700 * 1024) { toast('⚠️ GIF muito grande (máx. 700 KB). Use um link.', 4500); return; }
+      fim(rd.result); return;
+    }
+    const im = new Image();
+    im.onerror = () => toast('⚠️ Imagem inválida');
+    im.onload = () => {
+      const k = Math.min(1, 420 / Math.max(im.width, im.height));
+      const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+      fim(c.toDataURL('image/jpeg', 0.72));
+    };
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+}
+
+// ══════════════════════════════════════════
+// BUSCA POR MÚSCULO (mapa do corpo)
+// ══════════════════════════════════════════
+// id, rótulo, lado do rótulo, y do rótulo, âncora (x,y), grupo do catálogo, filtro opcional por nome, formas
+const MUSC_FRENTE = [
+  { id: 'ombros', t: 'Ombros', l: 'l', ly: 100, ax: 104, ay: 104, g: 'Ombros', sh: [['e', 104, 104, 20, 16], ['e', 236, 104, 20, 16]] },
+  { id: 'peito', t: 'Peitoral', l: 'r', ly: 128, ax: 190, ay: 128, g: 'Peito', sh: [['e', 154, 128, 26, 19], ['e', 186, 128, 26, 19]] },
+  { id: 'biceps', t: 'Bíceps', l: 'l', ly: 160, ax: 86, ay: 152, g: 'Bíceps', sh: [['e', 86, 152, 11, 26], ['e', 254, 152, 11, 26]] },
+  { id: 'abdomen', t: 'Abdômen', l: 'r', ly: 188, ax: 170, ay: 190, g: 'Abdômen', sh: [['r', 150, 150, 40, 76, 10]] },
+  { id: 'obliquos', t: 'Oblíquos', l: 'l', ly: 214, ax: 134, ay: 200, g: 'Abdômen', f: 'oblíquo|lateral de tronco|russian|pallof|rotação', sh: [['e', 134, 200, 11, 28], ['e', 206, 200, 11, 28]] },
+  { id: 'antebracos', t: 'Antebraços', l: 'r', ly: 232, ax: 268, ay: 216, g: 'Antebraço', sh: [['e', 70, 216, 9, 30], ['e', 270, 216, 9, 30]] },
+  { id: 'abdutores', t: 'Abdutores', l: 'l', ly: 290, ax: 126, ay: 300, g: 'Glúteos', f: 'abdut|abdução|mini band', sh: [['e', 126, 300, 9, 36], ['e', 214, 300, 9, 36]] },
+  { id: 'adutores', t: 'Adutores', l: 'r', ly: 310, ax: 176, ay: 310, g: 'Glúteos', f: 'adut', sh: [['e', 163, 312, 7, 32], ['e', 177, 312, 7, 32]] },
+  { id: 'quadriceps', t: 'Quadríceps', l: 'l', ly: 350, ax: 140, ay: 350, g: 'Quadríceps', sh: [['e', 148, 346, 18, 52], ['e', 192, 346, 18, 52]] },
+];
+const MUSC_COSTAS = [
+  { id: 'trapezio', t: 'Trapézio', l: 'r', ly: 82, ax: 172, ay: 88, g: 'Ombros', f: 'encolhimento|remada alta|face pull', sh: [['p', 'M170 70 L140 100 L170 130 L200 100 Z']] },
+  { id: 'triceps', t: 'Tríceps', l: 'l', ly: 130, ax: 88, ay: 148, g: 'Tríceps', sh: [['e', 86, 152, 11, 28], ['e', 254, 152, 11, 28]] },
+  { id: 'dorsais', t: 'Dorsais', l: 'r', ly: 150, ax: 194, ay: 150, g: 'Costas', sh: [['e', 146, 150, 22, 32], ['e', 194, 150, 22, 32]] },
+  { id: 'lombares', t: 'Lombares', l: 'l', ly: 206, ax: 160, ay: 204, g: 'Costas', f: 'lombar|terra', sh: [['r', 150, 192, 40, 28, 8]] },
+  { id: 'gluteos', t: 'Glúteos', l: 'r', ly: 252, ax: 194, ay: 252, g: 'Glúteos', f: '^(?!.*(abdut|adut|mini band))', sh: [['e', 154, 250, 20, 20], ['e', 186, 250, 20, 20]] },
+  { id: 'isquios', t: 'Isquiotibiais', l: 'l', ly: 310, ax: 138, ay: 318, g: 'Posterior', sh: [['e', 150, 322, 17, 44], ['e', 190, 322, 17, 44]] },
+  { id: 'panturrilhas', t: 'Panturrilhas', l: 'l', ly: 420, ax: 140, ay: 420, g: 'Panturrilha', sh: [['e', 152, 424, 13, 30], ['e', 188, 424, 13, 30]] },
+];
+let _musc = { lado: 'f', sel: null };
+function corpoSVG(lado) {
+  const regs = lado === 'f' ? MUSC_FRENTE : MUSC_COSTAS;
+  const base = '#3a3f4a', sil = [
+    '<circle cx="170" cy="40" r="24"/>', '<rect x="160" y="60" width="20" height="18" rx="6"/>',
+    '<path d="M122 86 Q170 74 218 86 L226 120 L214 240 L196 262 L144 262 L126 240 L114 120 Z"/>',
+    '<rect x="62" y="92" width="30" height="82" rx="14" transform="rotate(8 77 133)"/>', '<rect x="248" y="92" width="30" height="82" rx="14" transform="rotate(-8 263 133)"/>',
+    '<rect x="52" y="170" width="26" height="80" rx="12" transform="rotate(6 65 210)"/>', '<rect x="262" y="170" width="26" height="80" rx="12" transform="rotate(-6 275 210)"/>',
+    '<rect x="124" y="254" width="44" height="120" rx="20"/>', '<rect x="172" y="254" width="44" height="120" rx="20"/>',
+    '<rect x="130" y="366" width="32" height="104" rx="15"/>', '<rect x="178" y="366" width="32" height="104" rx="15"/>'
+  ].join('');
+  const shape = (f, c) => f[0] === 'e' ? `<ellipse cx="${f[1]}" cy="${f[2]}" rx="${f[3]}" ry="${f[4]}" fill="${c}"/>`
+    : f[0] === 'r' ? `<rect x="${f[1]}" y="${f[2]}" width="${f[3]}" height="${f[4]}" rx="${f[5]}" fill="${c}"/>` : `<path d="${f[1]}" fill="${c}"/>`;
+  const zonas = regs.map(r => { const on = _musc.sel === r.id; return `<g onclick="abrirMusculo('${r.id}')" style="cursor:pointer" opacity="${on ? 1 : .9}">${r.sh.map(f => shape(f, on ? '#ff8a1f' : '#5a606d')).join('')}</g>`; }).join('');
+  const rot = regs.map(r => {
+    const xl = r.l === 'l' ? 8 : 332, xe = r.l === 'l' ? 98 : 242, anc = r.l === 'l' ? 'start' : 'end';
+    return `<g onclick="abrirMusculo('${r.id}')" style="cursor:pointer"><line x1="${r.l === 'l' ? 8 : 332}" y1="${r.ly + 4}" x2="${r.l === 'l' ? 94 : 246}" y2="${r.ly + 4}" stroke="#aab" stroke-width="1" opacity=".6"/>
+      <line x1="${r.l === 'l' ? 94 : 246}" y1="${r.ly + 4}" x2="${r.ax}" y2="${r.ay}" stroke="#aab" stroke-width="1" opacity=".6"/><circle cx="${r.ax}" cy="${r.ay}" r="3" fill="#fff"/>
+      <text x="${xl}" y="${r.ly}" text-anchor="${anc}" font-size="13" font-weight="700" fill="${_musc.sel === r.id ? '#ff8a1f' : '#e8eaf0'}" font-family="DM Sans,sans-serif">${r.t}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 340 480" style="width:100%;max-width:380px;display:block;margin:0 auto"><g fill="${base}">${sil}</g>${zonas}${rot}
+    <text x="332" y="470" text-anchor="end" font-size="13" font-weight="700" fill="#e8eaf0" text-decoration="underline" onclick="abrirMusculo('cardio')" style="cursor:pointer" font-family="DM Sans,sans-serif">Cardio</text></svg>`;
+}
+function abrirMapaCorpo() {
+  fecharBusca();
+  document.querySelectorAll('#musc-overlay').forEach(e => e.remove());
+  _musc = { lado: 'f', sel: null, q: '' };
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="musc-overlay" style="position:fixed;inset:0;background:#15171c;color:#e8eaf0;z-index:420;display:flex;flex-direction:column;padding-top:var(--safe-top,0px)">
+      <div style="display:flex;align-items:center;gap:10px;padding:12px 14px">
+        <div id="musc-titulo" style="font-family:'Syne',sans-serif;font-weight:800;font-size:22px;flex:1">Exercícios</div>
+        <button class="btn btn-ghost" onclick="document.getElementById('musc-overlay').remove()" style="padding:8px 12px">✕</button>
+      </div>
+      <div style="padding:0 14px 10px"><input id="musc-q" class="form-input" type="search" placeholder="🔍 Pesquisar exercício ou músculo" oninput="_musc.q=this.value;_musc.sel=null;renderMusc()" autocomplete="off" style="margin:0"/></div>
+      <div id="musc-corpo" style="flex:1;overflow-y:auto;padding:0 14px 90px"></div>
+      <div id="musc-girar" style="position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px)"><button onclick="_musc.lado=_musc.lado==='f'?'c':'f';renderMusc()" style="background:#ff8a1f;color:#fff;border:none;border-radius:28px;padding:14px 22px;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)">🔄 Girar</button></div>
+    </div>`);
+  renderMusc();
+}
+function _musReg(id) { return MUSC_FRENTE.concat(MUSC_COSTAS).find(r => r.id === id); }
+function abrirMusculo(id) {
+  if (!document.getElementById('musc-overlay')) { abrirMapaCorpo(); }
+  _musc.sel = id; _musc.q = ''; const qi = document.getElementById('musc-q'); if (qi) qi.value = '';
+  renderMusc();
+}
+function exDoMusculo(id) {
+  const cat = catalogoEx();
+  if (id === 'cardio') return { t: 'Cardio', lista: cat.filter(e => e.g === 'Cardio') };
+  const r = _musReg(id); if (!r) return { t: '', lista: [] };
+  let lista = cat.filter(e => e.g === r.g);
+  if (r.f) { const rx = new RegExp(r.f, 'i'); lista = lista.filter(e => rx.test(e.n)); }
+  return { t: r.t, lista };
+}
+function renderMusc() {
+  const box = document.getElementById('musc-corpo'); if (!box) return;
+  const q = (_musc.q || '').trim();
+  const girar = document.getElementById('musc-girar');
+  if (!_musc.sel && !q) {
+    document.getElementById('musc-titulo').textContent = 'Exercícios';
+    girar.style.display = '';
+    box.innerHTML = `<div style="text-align:center;font-size:12px;color:#8b92a3;margin-bottom:6px">${_musc.lado === 'f' ? 'Frente' : 'Costas'} — toque num músculo</div>${corpoSVG(_musc.lado)}`;
+    return;
+  }
+  girar.style.display = 'none';
+  let titulo, lista;
+  if (q) { const n = _norm(q); titulo = 'Resultados'; lista = catalogoEx().filter(e => _norm(e.n + ' ' + e.g).includes(n)); }
+  else { const r = exDoMusculo(_musc.sel); titulo = r.t; lista = r.lista; }
+  window._muscLista = lista;
+  document.getElementById('musc-titulo').textContent = titulo;
+  box.innerHTML = `<button onclick="_musc.sel=null;_musc.q='';document.getElementById('musc-q').value='';renderMusc()" style="background:none;border:none;color:#ff8a1f;font-weight:700;font-size:14px;padding:4px 0 10px;cursor:pointer;font-family:inherit">‹ Voltar ao corpo</button><div id="musc-lista"></div>`;
+  renderMuscLista();
+}
+function renderMuscLista() {
+  const el = document.getElementById('musc-lista'); if (!el) return;
+  const lista = (window._muscLista || []).slice(0, 80);
+  const st = students.find(x => x.id === selectedStudentId);
+  const podeAdd = !!st && currentScreen === 'detail';
+  el.innerHTML = lista.map((e, i) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #2a2e37">
+    ${thumbEx(e.n, 58)}
+    <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:15px">${_esc(e.n)}</div><div style="font-size:12px;color:#8b92a3;margin-top:2px">${_esc(e.g || 'Sem grupo')}</div></div>
+    ${podeAdd ? `<button class="sheet-plus" onclick="addExDoMusculo(${i})">+</button>` : ''}</div>`).join('')
+    + (!lista.length ? '<div style="text-align:center;color:#8b92a3;padding:30px 0;font-size:13px">Nenhum exercício encontrado.</div>' : '')
+    + (podeAdd ? `<div style="font-size:11.5px;color:#8b92a3;text-align:center;padding:12px 0">O “+” adiciona ao Treino ${activeDay} de ${_esc(st.name.split(' ')[0])}.</div>` : '<div style="font-size:11.5px;color:#8b92a3;text-align:center;padding:12px 0">Toque na foto para colocar a imagem/GIF do exercício. Para adicionar a um treino, abra a ficha do aluno e use “+ Adicionar exercício”.</div>');
+}
+function addExDoMusculo(i) {
+  const e = (window._muscLista || [])[i]; if (!e) return;
+  addExPronto(e.n, e.g, e.t); toast('✅ ' + e.n + ' adicionado ao Treino ' + activeDay);
+}
+
+// ══════════════════════════════════════════
 // ENVIAR TREINO POR WHATSAPP (link para o aluno)
 // ══════════════════════════════════════════
 function _b64u(bytes) { let b = ''; for (let i = 0; i < bytes.length; i += 8192) b += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
@@ -5375,7 +5574,7 @@ async function decodificarTreino(code) {
 function montarPayloadTreino(st) {
   const dias = cycleLetters(parseInt(st.cycle || 3)).filter(l => (st.exercises?.[l] || []).length > 0);
   return { v: 1, n: st.name.split(' ')[0], p: 'Victor Saraiva Personal Trainer', g: st.goal || '', u: dateKey(new Date()),
-    d: dias.map(l => ({ l, t: nomeDoDia(st, l), e: st.exercises[l].map(e => [e.name, e.sets, e.reps, e.rest, e.load || '', e.obs || '']) })) };
+    d: dias.map(l => ({ l, t: nomeDoDia(st, l), e: st.exercises[l].map(e => [e.name, e.sets, e.reps, e.rest, e.load || '', e.obs || '', (u => /^https?:\/\//i.test(u) ? u : '')(imgDoEx(e.name))]) })) };
 }
 async function enviarTreinoWpp() {
   const st = students.find(x => x.id === selectedStudentId);
@@ -5431,7 +5630,8 @@ function renderAlunoView() {
         <button onclick="avMarcar('${d.l}',${i})" aria-label="Marcar como feito" style="width:30px;height:30px;border-radius:50%;border:2px solid ${ok ? 'var(--accent)' : 'var(--border2,var(--border))'};background:${ok ? 'var(--accent)' : 'transparent'};color:#fff;font-size:16px;cursor:pointer;flex-shrink:0;margin-top:1px">${ok ? '✓' : ''}</button>
         <div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px;${ok ? 'text-decoration:line-through;' : ''}">${i + 1}. ${e2(x[0])}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><span class="badge badge-blue">${e2(x[1])} séries</span><span class="badge badge-blue">${e2(x[2])} reps</span>${x[3] && x[3] !== '0' ? `<span class="badge badge-gray">⏱ ${e2(x[3])}s descanso</span>` : ''}${x[4] ? `<span class="badge badge-gray">🏋 ${e2(x[4])} kg</span>` : ''}</div>
-          ${x[5] ? `<div style="font-size:12.5px;color:var(--text2);margin-top:8px">📝 ${e2(x[5])}</div>` : ''}</div></div></div>`; }).join('')}
+          ${x[5] ? `<div style="font-size:12.5px;color:var(--text2);margin-top:8px">📝 ${e2(x[5])}</div>` : ''}</div></div>
+        ${x[6] && /^https?:\/\//i.test(x[6]) ? `<div style="margin-top:12px;border-radius:12px;overflow:hidden;background:#fff;display:flex;justify-content:center"><img src="${e2(x[6])}" referrerpolicy="no-referrer" loading="lazy" style="max-width:100%;max-height:240px;object-fit:contain" onerror="this.parentNode.style.display='none'"/></div>` : ''}</div>`; }).join('')}
     <div style="text-align:center;margin-top:18px"><button onclick="avLimpar()" style="background:none;border:none;color:var(--text3);font-size:12px;text-decoration:underline;cursor:pointer;font-family:inherit">Limpar marcações</button></div>
     <div style="text-align:center;font-size:11.5px;color:var(--text3);margin-top:14px">Toque no círculo ao terminar cada exercício. Dúvidas? Fale com seu personal.</div>
   </div>`;
